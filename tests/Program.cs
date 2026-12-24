@@ -396,6 +396,12 @@ Is("unknown password", 0L, await Advisor.TimesBreachedAsync("zq8#Kd0-long-and-od
 code = 500;
 Is("breach service down", true, (await Says(() => Advisor.TimesBreachedAsync("x", default, site))).Contains("Try again later"));
 
+// A newer version
+foreach (var (mine, there, newer) in new[] { ("1.0 beta 7", "1.0 beta 10", true), ("1.0 beta 7", "1.0 beta 7", false), ("1.0 beta 7", "1.0 beta 6", false), ("1.0 beta", "1.0 beta 2", true), ("1.0 beta 9", "1.0", true), ("1.0", "1.0 beta 9", false), ("1.0", "1.1 beta", true), ("1.9", "1.10", true) })
+{ (code, reply) = (200, $"<Project><InformationalVersion>{there}</InformationalVersion></Project>"); Is($"{there} is newer than {mine}", newer ? there : null, await Advisor.NewerAsync(mine, default, site)); }
+foreach (var (c, say) in new[] { (404, "<InformationalVersion>9.0</InformationalVersion>"), (200, "<InformationalVersion>9.0 https://evil.example</InformationalVersion>"), (200, "") })
+{ (code, reply) = (c, say); Is("no clear answer isn't 'newest'", true, (await Says(async () => await Advisor.NewerAsync("1.0", default, site))).StartsWith("Couldn't check")); }
+
 // Leaked email addresses, with answers shaped like the service's own code writes them
 (code, reply) = (200, """{"breaches":[["Adobe","Quiz"]],"email":"a+b@example.com","status":"success","breach_details":[{"name":"Quiz","breach_date":"2021-03-01T00:00:00+00:00","exposed_data":["Email addresses"]},{"name":"Ado\u202Ebe","breach_date":"2013-10-04","exposed_data":["Email addresses","Passwords"]}]}""");
 var leaks = await Advisor.BreachesAsync("a+b@example.com", default, site);

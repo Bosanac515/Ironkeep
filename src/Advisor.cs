@@ -228,6 +228,29 @@ public partial class Advisor(string provider, string key, string? model = null, 
         return 0;
     }
 
+    /// <summary>
+    /// The version on Ironkeep's GitHub page when it's newer than this one, or null when this is the newest.
+    /// Only a version number is read, and nothing is downloaded or run.
+    /// </summary>
+    public static async Task<string?> NewerAsync(string mine, CancellationToken stop, string address = "https://raw.githubusercontent.com/Bosanac515/Ironkeep/main/src/Ironkeep.csproj")
+    {
+        try
+        {
+            using var response = await web.GetAsync(address, stop);
+            if (response.IsSuccessStatusCode && Label().Match(await response.Content.ReadAsStringAsync(stop)) is { Success: true } found)
+                return Order(found.Groups[1].Value).CompareTo(Order(mine)) > 0 ? found.Groups[1].Value : null;
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException && !stop.IsCancellationRequested) { Log.Error("version", e); }
+        throw new AdvisorException("Couldn't check for a new version. Check your internet connection, or try again later.");
+    }
+    [GeneratedRegex(@"<InformationalVersion>(\d{1,3}\.\d{1,3}(?: beta(?: \d{1,3})?)?)</InformationalVersion>")] private static partial Regex Label();
+    /// <summary>"1.0 beta" comes before "1.0 beta 2", and every beta before "1.0" itself.</summary>
+    static (int, int, int) Order(string version)
+    {
+        var n = version.Split('.', ' ').Select(p => int.TryParse(p, out var x) ? x : 1).ToArray();
+        return (n[0], n.ElementAtOrDefault(1), version.Contains("beta") ? n.ElementAtOrDefault(3) : int.MaxValue);
+    }
+
     public static bool IsEmail(string text) => text.Length <= 254 && Address().IsMatch(text);
     [GeneratedRegex(@"^[^@\s/\\]+@[^@\s/\\]+\.[^@\s/\\.]{2,}\z")] private static partial Regex Address();
 
