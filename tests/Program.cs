@@ -7,6 +7,7 @@ using System.Text;
 using Ironkeep;
 using Microsoft.Win32;
 
+if (args is ["real"]) return await Real.RunAsync();
 const long GB = 1L << 30;
 var failed = 0;
 void Is(string what, object? expected, object? actual)
