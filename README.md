@@ -28,9 +28,9 @@ A free security and PC-care app for Windows 11. It turns on and explains the pro
 
 ## Start it
 
-Download the project, unpack it, and double-click **Start Ironkeep.cmd**. It builds the app on your own PC from the code you can read here. It needs the .NET 10 SDK, and tells you how to get it if it's missing. After the first run, you can also open Ironkeep from the Start menu. Use Start Ironkeep.cmd again after an update. If Ironkeep is still open, it asks to close it first.
+Download the project, unpack it, and double-click **Start Ironkeep.cmd**. It builds the app on your own PC from the code you can read here. It needs Microsoft's free .NET 10 SDK, and offers to install it if it's missing. After the first run, you can also open Ironkeep from the Start menu. Use Start Ironkeep.cmd again after an update. If Ironkeep is still open, it asks to close it first.
 
-To install the .NET 10 SDK yourself, run this in Terminal, then open Start Ironkeep.cmd:
+To install the .NET 10 SDK yourself instead, run this in Terminal, then open Start Ironkeep.cmd:
 
 ```
 winget install -e --id Microsoft.DotNet.SDK.10
@@ -68,7 +68,7 @@ Ironkeep is made for Windows 11. It also opens on Windows 10, but that's barely 
 | Add-ons | Free extras for things Ironkeep doesn't do itself, each with its catch: Keybase, Cryptomator, Brave, uBlock Origin, breach alerts, Malwarebytes, AdwCleaner and Autoruns |
 | Developer | Trust Kali and project folders in Defender, clear space inside Kali and give it back to Windows, back up a whole Linux, open ports, Windows' developer settings |
 | History | Everything Ironkeep changed, with undo, and restore points with their space limit |
-| Settings | Colors, strict score, sidebar, tour, AI key, debug report |
+| Settings | Colors, strict score, sidebar, tour, AI key, debug report, check for a new version |
 
 Anything slow shows a bar with how far it is and about how long is left. The same bar sits at the bottom of the sidebar, so you can use other pages meanwhile.
 
@@ -83,7 +83,7 @@ Antivirus counts for 25 points, firewall and updates 15 each, backup 12, passwor
 - Nothing changes until you press a button, and you see the list first.
 - Your own files go to the Recycle Bin. Only caches, crash reports, the Recycle Bin itself, and a shredded file, new download or password export you confirm are deleted for good.
 - Ironkeep's own code never runs as admin. Admin changes use Microsoft's own signed tools, after the Windows prompt.
-- It goes online only when you ask the AI, check a password or email address, look for and install apps, or open a page about a threat, file or add-on. A password is never sent, only the start of its fingerprint. An email address is sent whole, to XposedOrNot. If you back up to Keybase, Keybase uploads the backup.
+- It goes online only when you ask the AI, check a password or email address, look for and install apps, check for a new version, or open a page about a threat, file or add-on. A password is never sent, only the start of its fingerprint. An email address is sent whole, to XposedOrNot. If you back up to Keybase, Keybase uploads the backup.
 - No ads. Nothing runs in the background unless you turn on scheduled cleaning, backup reminders or background watching. All are off at first.
 - The AI can't change anything. Suggestions come from a fixed list, and you press the button. You see what's sent before a conversation starts. File names, serial numbers and keys are never sent.
 - Keys are encrypted by Windows for your account. Names, folders and keys are removed from logs.
@@ -164,7 +164,7 @@ Settings, **Copy report**, then paste it into a new issue on GitHub. Names, fold
 dotnet run --project tests    # more than 300 checks, never touches your real settings
 ```
 
-GitHub runs the same checks on Windows after every change (`.github/workflows/test.yml`).
+GitHub runs the same checks on Windows after every change (`.github/workflows/test.yml`). On a machine that's thrown away afterwards, it also opens every page, really changes Defender, firewall and schedule settings (`tests/Real.cs`), and starts, copies and installs Ironkeep like someone new would (`tests/newuser.ps1`). Those two refuse to run anywhere else.
 
 - `Checks.cs` asks Windows. `Verdicts.cs` decides what the answers mean.
 - `Fixes.cs` makes every change and its undo. `Admin` in `Tools.cs` is the full list of admin actions.

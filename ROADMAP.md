@@ -6,6 +6,12 @@
 - Every change can be undone where Windows allows it, and nothing is removed without approval.
 - The window never freezes: slow work runs in the background and can be stopped. (idea from Arke)
 
+## Built, version 1.0 beta 7
+1. Start Ironkeep offers to install .NET when it's missing. Before, its window closed without a word
+2. If the build tool itself crashes, it says why instead of blaming the antivirus
+3. A button in Settings that checks for a new version
+4. Every change is tested on a real Windows machine: all pages, Defender options, firewall blocks, schedules, and starting, copying and installing Ironkeep
+
 ## Built, version 1.0 beta 6
 1. The Firewall page says when another firewall, such as Norton's, is in charge, and never calls an app blocked when it may still be online
 2. Has your email address leaked? Looks it up in known breaches with XposedOrNot

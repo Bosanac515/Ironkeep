@@ -1699,7 +1699,11 @@ public class SettingsPage(Func<Sidebar> sidebar, Action applyTheme, Action showT
         sidebar().Moved += Arrange;
         debug.With(new Item("Debug report", "Copies your results, versions and recent log, ready to paste.", Status.Info, new Press("Copy report", async () => { Host.Notify("Putting the report together"); Host.Copy(await Task.Run(DebugReport.Build)); Host.Notify("Debug report copied"); }, true)),
             new Item("Log files", "One a day, kept for a week.", Status.Info, new Press("Open folder", () => { Directory.CreateDirectory(Log.Folder); Host.ShowFile(Log.Folder); })));
-        about.With(new Item($"BosaTek Ironkeep {DebugReport.Version}", "No ads and nothing to buy. Nothing runs in the background unless you turn on scheduled cleaning, backup reminders or background watching. Goes online only when you ask the AI, check a password or email address, or look for and install apps. Never runs as admin.").WithPicture("keep"),
+        about.With(new Item($"BosaTek Ironkeep {DebugReport.Version}", "No ads and nothing to buy. Nothing runs in the background unless you turn on scheduled cleaning, backup reminders or background watching. Goes online only when you ask the AI, check a password or email address, look for and install apps, or check for a new version. Never runs as admin.", Status.Info, new Press("Check for a new version", async () =>
+            {
+                if (await Advisor.NewerAsync(DebugReport.Version, default) is not { } newer) Host.Notify("You have the newest version");
+                else if (await Host.Confirm($"Ironkeep {newer} is out", $"You have {DebugReport.Version}. Download it from Ironkeep's page with Code, Download ZIP. Unpack it and run Start Ironkeep. Your settings stay.", "Open the page")) Host.Open(MainPages.Home);
+            })).WithPicture("keep"),
             new Item("Thanks to", "KeePassXC, restic and WireGuard, which do the heavy lifting. Email breaches come from XposedOrNot. The word list for passwords is the EFF's (CC BY 3.0)."));
         return AgainAsync();
     }
