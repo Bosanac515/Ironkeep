@@ -1,0 +1,610 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:local="clr-namespace:Ironkeep" xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+    <BooleanToVisibilityConverter x:Key="IfTrue" />
+    <FontFamily x:Key="Mono">Cascadia Mono, Consolas</FontFamily>
+
+    <Style x:Key="Focus">
+        <Setter Property="Control.Template"><Setter.Value>
+            <ControlTemplate><Rectangle Margin="-3" RadiusX="6" RadiusY="6" StrokeThickness="2" Stroke="{DynamicResource Ink}" /></ControlTemplate>
+        </Setter.Value></Setter>
+    </Style>
+
+    <!-- Status signs -->
+    <Style TargetType="{x:Type local:Glyph}">
+        <Setter Property="Width" Value="16" /><Setter Property="Height" Value="16" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template"><Setter.Value>
+            <ControlTemplate TargetType="{x:Type local:Glyph}">
+                <Viewbox>
+                    <Canvas Width="16" Height="16">
+                        <Path x:Name="Shape" Data="M5.5,8 A2.5,2.5 0 1 1 10.5,8 A2.5,2.5 0 1 1 5.5,8 Z" Fill="{DynamicResource Dim}" />
+                        <Path x:Name="Sign" Stroke="{DynamicResource GlyphInk}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                    </Canvas>
+                </Viewbox>
+                <ControlTemplate.Triggers>
+                    <Trigger Property="Status" Value="Good">
+                        <Setter TargetName="Shape" Property="Data" Value="M1.5,8 A6.5,6.5 0 1 1 14.5,8 A6.5,6.5 0 1 1 1.5,8 Z" /><Setter TargetName="Shape" Property="Fill" Value="{DynamicResource Good}" />
+                        <Setter TargetName="Sign" Property="Data" Value="M5,8.2 L7,10.2 L11.2,5.8" />
+                    </Trigger>
+                    <Trigger Property="Status" Value="Unknown">
+                        <Setter TargetName="Shape" Property="Data" Value="M2,8 A6,6 0 1 1 14,8 A6,6 0 1 1 2,8 Z" /><Setter TargetName="Shape" Property="Fill" Value="Transparent" />
+                        <Setter TargetName="Shape" Property="Stroke" Value="{DynamicResource Dim}" /><Setter TargetName="Shape" Property="StrokeThickness" Value="1.5" /><Setter TargetName="Shape" Property="StrokeDashArray" Value="1.8 1.4" />
+                        <Setter TargetName="Sign" Property="Data" Value="M5.6,8 H10.4" /><Setter TargetName="Sign" Property="Stroke" Value="{DynamicResource Dim}" />
+                    </Trigger>
+                    <Trigger Property="Status" Value="Attention">
+                        <Setter TargetName="Shape" Property="Data" Value="M8,1.2 L14.8,8 L8,14.8 L1.2,8 Z" /><Setter TargetName="Shape" Property="Fill" Value="{DynamicResource Warn}" />
+                        <Setter TargetName="Sign" Property="Data" Value="M8,4.8 V8.6 M8,10.9 V11.1" />
+                    </Trigger>
+                    <Trigger Property="Status" Value="Problem">
+                        <Setter TargetName="Shape" Property="Data" Value="M5.2,1.6 H10.8 L14.4,5.2 V10.8 L10.8,14.4 H5.2 L1.6,10.8 V5.2 Z" /><Setter TargetName="Shape" Property="Fill" Value="{DynamicResource Bad}" />
+                        <Setter TargetName="Sign" Property="Data" Value="M5.6,5.6 L10.4,10.4 M10.4,5.6 L5.6,10.4" />
+                    </Trigger>
+                </ControlTemplate.Triggers>
+            </ControlTemplate>
+        </Setter.Value></Setter>
+    </Style>
+
+    <!-- Pictures -->
+    <DataTemplate DataType="{x:Type local:Art}"><local:Pixels Art="{Binding}" Width="32" Height="32" SnapsToDevicePixels="True" /></DataTemplate>
+    <DataTemplate DataType="{x:Type BitmapSource}"><Image Source="{Binding}" Width="32" Height="32" RenderOptions.BitmapScalingMode="HighQuality" /></DataTemplate>
+
+    <!-- Buttons -->
+    <Style TargetType="Button">
+        <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+        <Setter Property="Background" Value="{DynamicResource Card}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource LineStrong}" />
+        <Setter Property="Padding" Value="12,5,12,6" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}" />
+        <Setter Property="Template"><Setter.Value>
+            <ControlTemplate TargetType="Button">
+                <Border x:Name="Face" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="4" Padding="{TemplateBinding Padding}">
+                    <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" />
+                </Border>
+                <ControlTemplate.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Face" Property="Background" Value="{DynamicResource Hover}" /></Trigger>
+                    <Trigger Property="IsPressed" Value="True"><Setter TargetName="Face" Property="Background" Value="{DynamicResource Active}" /></Trigger>
+                    <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Face" Property="Opacity" Value="0.45" /></Trigger>
+                </ControlTemplate.Triggers>
+            </ControlTemplate>
+        </Setter.Value></Setter>
+    </Style>
+
+    <!-- The one button on a page you most likely want. -->
+    <Style x:Key="MainButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Background" Value="{DynamicResource AccentFill}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentFill}" />
+        <Setter Property="Foreground" Value="{DynamicResource OnAccent}" />
+        <Setter Property="Template"><Setter.Value>
+            <ControlTemplate TargetType="Button">
+                <Border x:Name="Face" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="4" Padding="{TemplateBinding Padding}">
+                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <ControlTemplate.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Face" Property="Opacity" Value="0.88" /></Trigger>
+                    <Trigger Property="IsPressed" Value="True"><Setter TargetName="Face" Property="Opacity" Value="0.72" /></Trigger>
+                    <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Face" Property="Opacity" Value="0.45" /></Trigger>
+                </ControlTemplate.Triggers>
+            </ControlTemplate>
+        </Setter.Value></Setter>
+    </Style>
+
+    <DataTemplate DataType="{x:Type local:Press}">
+        <Button x:Name="B" Content="{Binding Label}" Command="{Binding}" Style="{StaticResource {x:Type Button}}" Visibility="{Binding Shown, Converter={StaticResource IfTrue}}" />
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding Main}" Value="True"><Setter TargetName="B" Property="Style" Value="{StaticResource MainButton}" /></DataTrigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
+
+    <!-- A row of buttons that wraps when there isn't room. -->
+    <Style x:Key="ButtonRow" TargetType="ItemsControl">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="ItemsPanel"><Setter.Value><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></Setter.Value></Setter>
+        <Setter Property="ItemContainerStyle"><Setter.Value><Style TargetType="ContentPresenter"><Setter Property="Margin" Value="0,0,8,6" /></Style></Setter.Value></Setter>
+        <Style.Triggers><Trigger Property="HasItems" Value="False"><Setter Property="Visibility" Value="Collapsed" /></Trigger></Style.Triggers>
+    </Style>
+
+    <Style TargetType="CheckBox">
+        <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}" />
+        <Setter Property="Template"><Setter.Value>
+            <ControlTemplate TargetType="CheckBox">
+                <!-- The target is bigger than the box, so it's easy to hit. -->
+                <Border Background="Transparent" Padding="4">
+                    <Border x:Name="Box" Width="17" Height="17" CornerRadius="3" BorderThickness="1.5" BorderBrush="{DynamicResource LineStrong}" Background="{DynamicResource Inset}">
+                        <Path x:Name="Tick" Data="M2.5,6.8 L5.4,9.6 L11,3.6" Stroke="{DynamicResource OnAccent}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Visibility="Hidden" />
+                    </Border>
+                </Border>
+                <ControlTemplate.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Accent}" /></Trigger>
+                    <Trigger Property="IsChecked" Value="True">
+                        <Setter TargetName="Tick" Property="Visibility" Value="Visible" />
+                        <Setter TargetName="Box" Property="Background" Value="{DynamicResource AccentFill}" /><Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource AccentFill}" />
+                    </Trigger>
+                    <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Box" Property="Opacity" Value="0.4" /></Trigger>
+                </ControlTemplate.Triggers>
+            </ControlTemplate>
+        </Setter.Value></Setter>
+    </Style>
+
+    <Style x:Key="Switch" TargetType="ToggleButton">
+        <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Template"><Setter.Value>
+            <ControlTemplate TargetType="ToggleButton">
+                <Border x:Name="Slot" Width="42" Height="22" CornerRadius="11" BorderThickness="1.5" BorderBrush="{DynamicResource LineStrong}" Background="{DynamicResource Inset}">
+                    <Border x:Name="Knob" Width="14" Height="14" CornerRadius="7" Background="{DynamicResource Soft}" HorizontalAlignment="Left" Margin="3,0,3,0" />
+                </Border>
+                <ControlTemplate.Triggers>
+                    <Trigger Property="IsChecked" Value="True">
+                        <Setter TargetName="Slot" Property="Background" Value="{DynamicResource AccentFill}" /><Setter TargetName="Slot" Property="BorderBrush" Value="{DynamicResource AccentFill}" />
+                        <Setter TargetName="Knob" Property="Background" Value="{DynamicResource OnAccent}" /><Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right" />
+                    </Trigger>
+                    <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Slot" Property="Opacity" Value="0.4" /></Trigger>
+                </ControlTemplate.Triggers>
+            </ControlTemplate>
+        </Setter.Value></Setter>
+    </Style>
+
+    <!-- Slim, and always reserves its space so nothing shifts when a page grows. -->
+    <Style TargetType="ScrollBar">
+        <Setter Property="Width" Value="12" /><Setter Property="MinWidth" Value="12" />
+        <Setter Property="Template"><Setter.Value>
+            <ControlTemplate TargetType="ScrollBar">
+                <Track x:Name="PART_Track" IsDirectionReversed="True">
+                    <Track.DecreaseRepeatButton><RepeatButton Command="ScrollBar.PageUpCommand" Opacity="0" Focusable="False" /></Track.DecreaseRepeatButton>
+                    <Track.IncreaseRepeatButton><RepeatButton Command="ScrollBar.PageDownCommand" Opacity="0" Focusable="False" /></Track.IncreaseRepeatButton>
+                    <Track.Thumb><Thumb><Thumb.Template>
+                        <ControlTemplate TargetType="Thumb"><Grid Background="Transparent"><Rectangle Fill="{DynamicResource LineStrong}" Width="5" RadiusX="2.5" RadiusY="2.5" /></Grid></ControlTemplate>
+                    </Thumb.Template></Thumb></Track.Thumb>
+                </Track>
+                <ControlTemplate.Triggers><Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0" /></Trigger></ControlTemplate.Triggers>
+            </ControlTemplate>
+        </Setter.Value></Setter>
+    </Style>
+
+    <Style TargetType="ToolTip">
+        <Setter Property="Background" Value="{DynamicResource Card}" /><Setter Property="Foreground" Value="{DynamicResource Ink}" /><Setter Property="BorderBrush" Value="{DynamicResource LineStrong}" /><Setter Property="Padding" Value="8,5" />
+    </Style>
+    <Style TargetType="ContextMenu">
+        <Setter Property="Template"><Setter.Value>
+            <ControlTemplate TargetType="ContextMenu"><Border Background="{DynamicResource Card}" BorderBrush="{DynamicResource LineStrong}" BorderThickness="1" CornerRadius="5" Padding="4"><StackPanel IsItemsHost="True" /></Border></ControlTemplate>
+        </Setter.Value></Setter>
+    </Style>
+    <Style TargetType="MenuItem">
+        <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+        <Setter Property="Template"><Setter.Value>
+            <ControlTemplate TargetType="MenuItem">
+                <Border x:Name="Back" Background="Transparent" CornerRadius="3" Padding="12,6,28,7"><ContentPresenter ContentSource="Header" /></Border>
+                <ControlTemplate.Triggers><Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Back" Property="Background" Value="{DynamicResource Hover}" /></Trigger></ControlTemplate.Triggers>
+            </ControlTemplate>
+        </Setter.Value></Setter>
+    </Style>
+
+    <Style x:Key="Box" TargetType="Control">
+        <Setter Property="Background" Value="{DynamicResource Inset}" /><Setter Property="Foreground" Value="{DynamicResource Ink}" /><Setter Property="BorderBrush" Value="{DynamicResource LineStrong}" />
+        <Setter Property="BorderThickness" Value="1" /><Setter Property="Padding" Value="8,5" /><Setter Property="MinHeight" Value="32" />
+    </Style>
+    <Style TargetType="TextBox" BasedOn="{StaticResource Box}">
+        <Setter Property="CaretBrush" Value="{DynamicResource Ink}" /><Setter Property="SelectionBrush" Value="{DynamicResource Accent}" /><Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Template"><Setter.Value>
+            <ControlTemplate TargetType="TextBox">
+                <Border x:Name="Edge" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4"><ScrollViewer x:Name="PART_ContentHost" /></Border>
+                <ControlTemplate.Triggers><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Edge" Property="BorderBrush" Value="{DynamicResource Accent}" /></Trigger></ControlTemplate.Triggers>
+            </ControlTemplate>
+        </Setter.Value></Setter>
+    </Style>
+    <Style TargetType="PasswordBox" BasedOn="{StaticResource Box}">
+        <Setter Property="CaretBrush" Value="{DynamicResource Ink}" />
+        <Setter Property="Template"><Setter.Value>
+            <ControlTemplate TargetType="PasswordBox">
+                <Border x:Name="Edge" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="4"><ScrollViewer x:Name="PART_ContentHost" /></Border>
+                <ControlTemplate.Triggers><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Edge" Property="BorderBrush" Value="{DynamicResource Accent}" /></Trigger></ControlTemplate.Triggers>
+            </ControlTemplate>
+        </Setter.Value></Setter>
+    </Style>
+
+    <!-- Cards and small labels -->
+    <Style x:Key="CardFace" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource Card}" /><Setter Property="BorderBrush" Value="{DynamicResource Line}" /><Setter Property="BorderThickness" Value="1" /><Setter Property="CornerRadius" Value="6" />
+    </Style>
+    <Style x:Key="Tag" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource Inset}" /><Setter Property="BorderBrush" Value="{DynamicResource Line}" /><Setter Property="BorderThickness" Value="1" /><Setter Property="CornerRadius" Value="3" />
+        <Setter Property="Padding" Value="6,0,6,1" /><Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <DataTemplate x:Key="TagText"><Border Style="{StaticResource Tag}" Margin="0,0,5,0"><TextBlock Text="{Binding}" FontSize="12" Foreground="{DynamicResource Soft}" /></Border></DataTemplate>
+
+    <!-- A status label. The border changes with the status, not just the color. -->
+    <ControlTemplate x:Key="PillFace" TargetType="ContentControl">
+        <Grid>
+            <Rectangle x:Name="Edge" RadiusX="4" RadiusY="4" StrokeThickness="1" Fill="{DynamicResource Inset}" Stroke="{DynamicResource Line}" />
+            <Rectangle x:Name="Bar" Width="4" HorizontalAlignment="Left" RadiusX="2" RadiusY="2" Fill="{DynamicResource Warn}" Visibility="Collapsed" />
+            <StackPanel x:Name="Inside" Orientation="Horizontal" Margin="8,2,9,3">
+                <local:Glyph x:Name="Mark" Width="13" Height="13" Margin="0,1,5,0" Status="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" />
+                <TextBlock x:Name="Words" Text="{TemplateBinding Content}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Soft}" />
+            </StackPanel>
+        </Grid>
+        <ControlTemplate.Triggers>
+            <Trigger Property="Tag" Value="{x:Static local:Status.Info}"><Setter TargetName="Mark" Property="Visibility" Value="Collapsed" /></Trigger>
+            <Trigger Property="Tag" Value="{x:Static local:Status.Good}">
+                <Setter TargetName="Edge" Property="Fill" Value="{DynamicResource GoodBack}" /><Setter TargetName="Edge" Property="Stroke" Value="{DynamicResource Good}" /><Setter TargetName="Words" Property="Foreground" Value="{DynamicResource Good}" />
+            </Trigger>
+            <Trigger Property="Tag" Value="{x:Static local:Status.Unknown}">
+                <Setter TargetName="Edge" Property="Fill" Value="{DynamicResource DimBack}" /><Setter TargetName="Edge" Property="Stroke" Value="{DynamicResource Dim}" /><Setter TargetName="Edge" Property="StrokeDashArray" Value="3 2" /><Setter TargetName="Words" Property="Foreground" Value="{DynamicResource Dim}" />
+            </Trigger>
+            <Trigger Property="Tag" Value="{x:Static local:Status.Attention}">
+                <Setter TargetName="Edge" Property="Fill" Value="{DynamicResource WarnBack}" /><Setter TargetName="Edge" Property="Stroke" Value="{DynamicResource Warn}" /><Setter TargetName="Words" Property="Foreground" Value="{DynamicResource Warn}" />
+                <Setter TargetName="Bar" Property="Visibility" Value="Visible" /><Setter TargetName="Inside" Property="Margin" Value="11,2,9,3" />
+            </Trigger>
+            <Trigger Property="Tag" Value="{x:Static local:Status.Problem}">
+                <Setter TargetName="Edge" Property="Fill" Value="{DynamicResource BadBack}" /><Setter TargetName="Edge" Property="Stroke" Value="{DynamicResource Bad}" /><Setter TargetName="Edge" Property="StrokeThickness" Value="2" /><Setter TargetName="Words" Property="Foreground" Value="{DynamicResource Bad}" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+    <Style x:Key="Pill" TargetType="ContentControl"><Setter Property="Template" Value="{StaticResource PillFace}" /><Setter Property="Focusable" Value="False" /><Setter Property="VerticalAlignment" Value="Center" /></Style>
+
+    <!-- What a tick is about to do. On is green, off is red, and the words say it too. -->
+    <sys:Boolean x:Key="Yes">True</sys:Boolean><sys:Boolean x:Key="No">False</sys:Boolean>
+    <Style x:Key="Turn" TargetType="ContentControl">
+        <Setter Property="Focusable" Value="False" /><Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Template"><Setter.Value>
+            <ControlTemplate TargetType="ContentControl">
+                <Border x:Name="Back" CornerRadius="4" Padding="9,3,10,4" BorderThickness="1" Background="{DynamicResource Inset}" BorderBrush="{DynamicResource Line}">
+                    <StackPanel Orientation="Horizontal">
+                        <Path x:Name="Power" Data="M5,0 V5 M2.2,1.8 A4.4,4.4 0 1 0 7.8,1.8" StrokeThickness="1.7" Stroke="{DynamicResource GlyphInk}" Width="11" Height="11" Margin="0,1,6,0" VerticalAlignment="Center" Visibility="Collapsed" />
+                        <TextBlock x:Name="Words" Text="{TemplateBinding Content}" FontSize="12.5" Foreground="{DynamicResource Soft}" />
+                    </StackPanel>
+                </Border>
+                <ControlTemplate.Triggers>
+                    <Trigger Property="Tag" Value="{StaticResource Yes}"><Setter TargetName="Back" Property="Background" Value="{DynamicResource Good}" /><Setter TargetName="Back" Property="BorderBrush" Value="{DynamicResource Good}" /><Setter TargetName="Words" Property="Foreground" Value="{DynamicResource GlyphInk}" /><Setter TargetName="Words" Property="FontWeight" Value="Bold" /><Setter TargetName="Power" Property="Visibility" Value="Visible" /></Trigger>
+                    <Trigger Property="Tag" Value="{StaticResource No}"><Setter TargetName="Back" Property="Background" Value="{DynamicResource Bad}" /><Setter TargetName="Back" Property="BorderBrush" Value="{DynamicResource Bad}" /><Setter TargetName="Words" Property="Foreground" Value="{DynamicResource GlyphInk}" /><Setter TargetName="Words" Property="FontWeight" Value="Bold" /><Setter TargetName="Power" Property="Visibility" Value="Visible" /></Trigger>
+                </ControlTemplate.Triggers>
+            </ControlTemplate>
+        </Setter.Value></Setter>
+    </Style>
+
+    <!-- How far something is. The moving version is for work that can't say. It stands still when Windows' animations are off. -->
+    <Style TargetType="ProgressBar">
+        <Setter Property="Height" Value="4" /><Setter Property="Maximum" Value="1" /><Setter Property="Focusable" Value="False" />
+        <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ProgressBar">
+            <Grid x:Name="PART_Track" ClipToBounds="True">
+                <Border CornerRadius="2" Background="{DynamicResource Line}" />
+                <Border x:Name="PART_Indicator" CornerRadius="2" Background="{DynamicResource Accent}" HorizontalAlignment="Left" />
+                <Border x:Name="Moving" CornerRadius="2" Background="{DynamicResource Accent}" Width="90" HorizontalAlignment="Left" Visibility="Collapsed"><Border.RenderTransform><TranslateTransform x:Name="At" X="0" /></Border.RenderTransform></Border>
+            </Grid>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsIndeterminate" Value="True"><Setter TargetName="PART_Indicator" Property="Visibility" Value="Collapsed" /><Setter TargetName="Moving" Property="Visibility" Value="Visible" /></Trigger>
+                <MultiTrigger>
+                    <MultiTrigger.Conditions><Condition Property="IsIndeterminate" Value="True" /><Condition Property="IsVisible" Value="True" /><Condition Property="Tag" Value="True" /></MultiTrigger.Conditions>
+                    <MultiTrigger.EnterActions><BeginStoryboard x:Name="Go"><Storyboard RepeatBehavior="Forever"><DoubleAnimation Storyboard.TargetName="At" Storyboard.TargetProperty="X" From="-90" To="900" Duration="0:0:2.4" /></Storyboard></BeginStoryboard></MultiTrigger.EnterActions>
+                    <MultiTrigger.ExitActions><StopStoryboard BeginStoryboardName="Go" /></MultiTrigger.ExitActions>
+                </MultiTrigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate></Setter.Value></Setter>
+        <Setter Property="Tag" Value="{DynamicResource {x:Static SystemParameters.ClientAreaAnimationKey}}" />
+    </Style>
+
+    <!-- The small question mark that asks the AI about one line. It keeps its place, so nothing jumps when it shows. -->
+    <Style x:Key="AskMark" TargetType="Button">
+        <Setter Property="Width" Value="18" /><Setter Property="Height" Value="18" /><Setter Property="Margin" Value="0,0,5,0" /><Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Foreground" Value="{DynamicResource Accent}" /><Setter Property="FontSize" Value="11.5" /><Setter Property="FontWeight" Value="Bold" /><Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+            <Border x:Name="Face" CornerRadius="9" BorderThickness="1" BorderBrush="{DynamicResource Accent}" Background="Transparent"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
+            <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Face" Property="Background" Value="{DynamicResource AccentSoft}" /></Trigger><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Face" Property="BorderThickness" Value="2" /></Trigger></ControlTemplate.Triggers>
+        </ControlTemplate></Setter.Value></Setter>
+    </Style>
+
+    <!-- One line of a list -->
+    <DataTemplate DataType="{x:Type local:Item}">
+        <Border x:Name="Row" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Background="Transparent">
+            <Grid Margin="14,9,14,10" MinHeight="26">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                <CheckBox x:Name="Pick" Margin="-4,0,8,0" VerticalAlignment="Center" IsChecked="{Binding Picked}" AutomationProperties.Name="{Binding Title}" Visibility="Collapsed" />
+                <ContentPresenter x:Name="Picture" Grid.Column="1" Content="{Binding Picture}" Margin="0,0,12,0" VerticalAlignment="Center" />
+                <local:Glyph x:Name="Lead" Grid.Column="2" Status="{Binding Status}" Margin="0,2,10,0" VerticalAlignment="Top" />
+                <StackPanel Grid.Column="3" VerticalAlignment="Center" Margin="0,0,16,0">
+                    <WrapPanel>
+                        <TextBlock Text="{Binding Title}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" Margin="0,0,7,0" />
+                        <Border x:Name="Fine" Background="{DynamicResource AccentSoft}" BorderBrush="{DynamicResource Accent}" BorderThickness="1" CornerRadius="3" Padding="6,0,6,1" Margin="0,0,5,0" VerticalAlignment="Center" Visibility="Collapsed"><TextBlock Text="Fine by you" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" /></Border>
+                        <ItemsControl ItemsSource="{Binding Tags}" ItemTemplate="{StaticResource TagText}" Focusable="False" VerticalAlignment="Center"><ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel></ItemsControl>
+                        <Button x:Name="Ask" Style="{StaticResource AskMark}" Content="?" Command="{Binding Ask, Mode=OneTime}" Opacity="0" ToolTip="Ask the AI about this" AutomationProperties.Name="{Binding Title, StringFormat=Ask the AI about {0}}" />
+                    </WrapPanel>
+                    <TextBlock x:Name="Detail" Text="{Binding Detail}" TextWrapping="Wrap" Foreground="{DynamicResource Soft}" FontSize="13" Margin="0,2,0,0" />
+                    <ProgressBar x:Name="Bar" Value="{Binding Done, Mode=OneWay}" IsIndeterminate="{Binding Unsure}" Margin="0,8,0,2" Visibility="Collapsed" AutomationProperties.Name="{Binding Title}" />
+                </StackPanel>
+                <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
+                    <ContentControl x:Name="Change" Style="{StaticResource Turn}" Content="{Binding ChangeText}" Tag="{Binding Turns}" />
+                    <ContentControl x:Name="Pill" Style="{StaticResource Pill}" Content="{Binding Pill}" Tag="{Binding PillStatus}" />
+                    <ItemsControl x:Name="Buttons" ItemsSource="{Binding Buttons}" Focusable="False">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemContainerStyle><Style TargetType="ContentPresenter"><Setter Property="Margin" Value="8,0,0,0" /></Style></ItemsControl.ItemContainerStyle>
+                    </ItemsControl>
+                    <ToggleButton x:Name="Flip" Style="{StaticResource Switch}" Visibility="Collapsed" Margin="10,0,2,0" IsChecked="{Binding On, Mode=OneWay}" Command="{Binding Flip}" AutomationProperties.Name="{Binding Title}" />
+                </StackPanel>
+            </Grid>
+        </Border>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding Status}" Value="Info"><Setter TargetName="Lead" Property="Visibility" Value="Collapsed" /></DataTrigger>
+            <DataTrigger Binding="{Binding Working}" Value="True"><Setter TargetName="Bar" Property="Visibility" Value="Visible" /></DataTrigger>
+            <DataTrigger Binding="{Binding Command, ElementName=Ask}" Value="{x:Null}"><Setter TargetName="Ask" Property="Visibility" Value="Collapsed" /></DataTrigger>
+            <Trigger SourceName="Row" Property="IsMouseOver" Value="True"><Setter TargetName="Ask" Property="Opacity" Value="1" /></Trigger>
+            <Trigger SourceName="Ask" Property="IsKeyboardFocused" Value="True"><Setter TargetName="Ask" Property="Opacity" Value="1" /></Trigger>
+            <DataTrigger Binding="{Binding Detail}" Value="{x:Null}"><Setter TargetName="Detail" Property="Visibility" Value="Collapsed" /></DataTrigger>
+            <DataTrigger Binding="{Binding Picture}" Value="{x:Null}"><Setter TargetName="Picture" Property="Visibility" Value="Collapsed" /></DataTrigger>
+            <DataTrigger Binding="{Binding Pill}" Value="{x:Null}"><Setter TargetName="Pill" Property="Visibility" Value="Collapsed" /></DataTrigger>
+            <DataTrigger Binding="{Binding Changing}" Value="True"><Setter TargetName="Pill" Property="Visibility" Value="Collapsed" /></DataTrigger>
+            <DataTrigger Binding="{Binding Changing}" Value="False"><Setter TargetName="Change" Property="Visibility" Value="Collapsed" /></DataTrigger>
+            <DataTrigger Binding="{Binding Picked}" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource Active}" /></DataTrigger>
+            <MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding Picked}" Value="True" /><Condition Binding="{Binding Turns}" Value="True" /></MultiDataTrigger.Conditions><Setter TargetName="Row" Property="Background" Value="{DynamicResource GoodBack}" /></MultiDataTrigger>
+            <MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding Picked}" Value="True" /><Condition Binding="{Binding Turns}" Value="False" /></MultiDataTrigger.Conditions><Setter TargetName="Row" Property="Background" Value="{DynamicResource BadBack}" /></MultiDataTrigger>
+            <DataTrigger Binding="{Binding CanPick}" Value="True"><Setter TargetName="Pick" Property="Visibility" Value="Visible" /></DataTrigger>
+            <DataTrigger Binding="{Binding HasSwitch}" Value="True"><Setter TargetName="Flip" Property="Visibility" Value="Visible" /></DataTrigger>
+            <DataTrigger Binding="{Binding Locked}" Value="True"><Setter TargetName="Flip" Property="IsEnabled" Value="False" /><Setter TargetName="Pick" Property="IsEnabled" Value="False" /></DataTrigger>
+            <DataTrigger Binding="{Binding Accepted}" Value="True"><Setter TargetName="Fine" Property="Visibility" Value="Visible" /><Setter TargetName="Row" Property="Background" Value="{DynamicResource AccentSoft}" /></DataTrigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
+
+    <!-- The same line where there's less room -->
+    <DataTemplate x:Key="NarrowLine" DataType="{x:Type local:Item}">
+        <Border x:Name="Row" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="14,8,12,9">
+            <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                <local:Glyph Status="{Binding Status}" Margin="0,2,10,0" VerticalAlignment="Top" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <WrapPanel>
+                        <TextBlock Text="{Binding Title}" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,0,7,0" />
+                        <Border x:Name="Fine" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Accent}" BorderThickness="1" CornerRadius="3" Padding="6,0,6,1" VerticalAlignment="Center" Visibility="Collapsed"><TextBlock Text="Fine by you" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" /></Border>
+                    </WrapPanel>
+                    <TextBlock x:Name="Detail" Text="{Binding Detail}" TextWrapping="Wrap" Foreground="{DynamicResource Soft}" FontSize="13" Margin="0,2,0,0" />
+                </StackPanel>
+                <ItemsControl Grid.Column="2" ItemsSource="{Binding Buttons}" Focusable="False" VerticalAlignment="Center">
+                    <ItemsControl.ItemTemplate><DataTemplate><Button Content="{Binding Label}" Command="{Binding}" FontSize="12.5" Padding="9,3,9,4" Margin="12,0,0,0" /></DataTemplate></ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Grid>
+        </Border>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding Detail}" Value="{x:Null}"><Setter TargetName="Detail" Property="Visibility" Value="Collapsed" /></DataTrigger>
+            <DataTrigger Binding="{Binding Accepted}" Value="True"><Setter TargetName="Fine" Property="Visibility" Value="Visible" /><Setter TargetName="Row" Property="Background" Value="{DynamicResource AccentSoft}" /></DataTrigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type local:Field}">
+        <StackPanel Margin="14,10,14,12">
+            <TextBlock Text="{Binding Label}" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" Margin="0,0,0,6" />
+            <DockPanel>
+                <ContentPresenter x:Name="Go" Content="{Binding Press}" DockPanel.Dock="Right" Margin="8,0,0,0" VerticalAlignment="Top" />
+                <Grid>
+                    <TextBox x:Name="Plain" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding Label}" local:Enter.Runs="{Binding Press}" MaxLength="20000" />
+                    <TextBlock x:Name="Hint" Text="{Binding Hint}" Foreground="{DynamicResource Soft}" IsHitTestVisible="False" Margin="11,6,10,0" Visibility="Collapsed" TextTrimming="CharacterEllipsis" />
+                    <PasswordBox x:Name="Hidden" Visibility="Collapsed" local:Secret.Field="{Binding}" AutomationProperties.Name="{Binding Label}" local:Enter.Runs="{Binding Press}" />
+                </Grid>
+            </DockPanel>
+        </StackPanel>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding Text}" Value=""><Setter TargetName="Hint" Property="Visibility" Value="Visible" /></DataTrigger>
+            <DataTrigger Binding="{Binding Tall}" Value="True">
+                <Setter TargetName="Plain" Property="AcceptsReturn" Value="True" /><Setter TargetName="Plain" Property="TextWrapping" Value="Wrap" /><Setter TargetName="Plain" Property="Height" Value="120" />
+                <Setter TargetName="Plain" Property="VerticalContentAlignment" Value="Top" /><Setter TargetName="Plain" Property="VerticalScrollBarVisibility" Value="Auto" />
+                <Setter TargetName="Go" Property="DockPanel.Dock" Value="Bottom" /><Setter TargetName="Go" Property="HorizontalAlignment" Value="Left" /><Setter TargetName="Go" Property="Margin" Value="0,10,0,0" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Secret}" Value="True"><Setter TargetName="Hidden" Property="Visibility" Value="Visible" /><Setter TargetName="Plain" Property="Visibility" Value="Collapsed" /></DataTrigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type local:Snippet}">
+        <DockPanel Margin="14,10,14,12">
+            <ContentPresenter Content="{Binding Copy}" DockPanel.Dock="Right" Margin="8,0,0,0" VerticalAlignment="Top" />
+            <TextBox Text="{Binding Text, Mode=OneTime}" IsReadOnly="True" TextWrapping="Wrap" FontFamily="{StaticResource Mono}" FontSize="12.5" AutomationProperties.Name="Command to copy" />
+        </DockPanel>
+    </DataTemplate>
+
+    <!-- The file browser: where you are, a search box, then a list or blocks -->
+    <Style x:Key="Link" TargetType="Button">
+        <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}" /><Setter Property="Cursor" Value="Hand" /><Setter Property="Foreground" Value="{DynamicResource Ink}" />
+        <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button"><Border Background="Transparent" Padding="2,1,2,2"><ContentPresenter RecognizesAccessKey="False" /></Border></ControlTemplate></Setter.Value></Setter>
+        <Style.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{DynamicResource Accent}" /></Trigger></Style.Triggers>
+    </Style>
+    <Style x:Key="Choice" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="Padding" Value="10,3,10,4" /><Setter Property="FontSize" Value="12.5" /><Setter Property="Margin" Value="0,0,6,0" /></Style>
+
+    <DataTemplate DataType="{x:Type local:Choices}">
+        <WrapPanel Margin="14,0,2,6">
+            <TextBlock x:Name="Label" Text="{Binding Label, Mode=OneTime}" Foreground="{DynamicResource Soft}" FontSize="13" VerticalAlignment="Center" Margin="0,0,8,4" />
+            <ItemsControl ItemsSource="{Binding All, Mode=OneTime}" Focusable="False">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate><DataTemplate>
+                    <Button x:Name="B" Content="{Binding Text}" Command="{Binding Pick, Mode=OneTime}" Style="{StaticResource Choice}" Margin="0,0,5,4" AutomationProperties.Name="{Binding Spoken}" />
+                    <DataTemplate.Triggers><DataTrigger Binding="{Binding On}" Value="True"><Setter TargetName="B" Property="Background" Value="{DynamicResource Active}" /><Setter TargetName="B" Property="BorderBrush" Value="{DynamicResource Accent}" /><Setter TargetName="B" Property="FontWeight" Value="SemiBold" /></DataTrigger></DataTemplate.Triggers>
+                </DataTemplate></ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </WrapPanel>
+        <DataTemplate.Triggers><DataTrigger Binding="{Binding Label, Mode=OneTime}" Value=""><Setter TargetName="Label" Property="Visibility" Value="Collapsed" /></DataTrigger></DataTemplate.Triggers>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type local:Entry}">
+        <Border x:Name="Row" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Background="Transparent" Padding="10,0,8,0" Height="48">
+            <!-- A click anywhere on the line ticks it. The name and the buttons do their own thing. -->
+            <Border.InputBindings><MouseBinding MouseAction="LeftClick" Command="{Binding Toggle}" /></Border.InputBindings>
+            <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="30" /><ColumnDefinition Width="46" /><ColumnDefinition /><ColumnDefinition Width="130" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                <CheckBox x:Name="Tick" IsChecked="{Binding Picked}" VerticalAlignment="Center" AutomationProperties.Name="{Binding Name, Mode=OneTime}" />
+                <Path x:Name="Lock" Data="M1,6 h10 v7 h-10 z M3,6 V4 a3,3 0 0 1 6,0 V6" Stroke="{DynamicResource Soft}" StrokeThickness="1.5" StrokeLineJoin="Round" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="6,0,0,0" ToolTip="{Binding Locked, Mode=OneTime}" Visibility="Collapsed" />
+                <Viewbox Grid.Column="1" Width="34" Height="36" HorizontalAlignment="Left"><ContentPresenter Content="{Binding Picture, Mode=OneWay}" /></Viewbox>
+                <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,14,0">
+                    <Button Style="{StaticResource Link}" Command="{Binding Open, Mode=OneTime}" HorizontalAlignment="Left" AutomationProperties.Name="{Binding Name, Mode=OneTime}"><TextBlock Text="{Binding Name, Mode=OneTime}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" /></Button>
+                    <TextBlock Text="{Binding Detail, Mode=OneTime}" ToolTip="{Binding Path, Mode=OneTime}" Foreground="{DynamicResource Soft}" FontSize="12" TextTrimming="CharacterEllipsis" Margin="2,0,0,0" />
+                </StackPanel>
+                <StackPanel Grid.Column="3" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding SizeText, Mode=OneTime}" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                    <Border Height="5" CornerRadius="2" Background="{DynamicResource Inset}" Margin="0,3,0,0"><Border Background="{DynamicResource AccentFill}" CornerRadius="2"><Border.RenderTransform><ScaleTransform ScaleX="{Binding Share, Mode=OneTime}" /></Border.RenderTransform></Border></Border>
+                </StackPanel>
+                <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0" MinWidth="124">
+                    <Button x:Name="Also" Content="{Binding Also.Label, Mode=OneTime}" Command="{Binding Also, Mode=OneTime}" Style="{StaticResource Choice}" />
+                    <Button Content="Show" ToolTip="Show in File Explorer" Command="{Binding Reveal, Mode=OneTime}" Style="{StaticResource Choice}" Margin="0,0,4,0" />
+                </StackPanel>
+            </Grid>
+        </Border>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding Picked}" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource Active}" /></DataTrigger>
+            <DataTrigger Binding="{Binding CanPick, Mode=OneTime}" Value="False"><Setter TargetName="Tick" Property="Visibility" Value="Collapsed" /><Setter TargetName="Lock" Property="Visibility" Value="Visible" /></DataTrigger>
+            <DataTrigger Binding="{Binding Also, Mode=OneTime}" Value="{x:Null}"><Setter TargetName="Also" Property="Visibility" Value="Collapsed" /></DataTrigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
+
+    <!-- Copies of one file, side by side -->
+    <DataTemplate DataType="{x:Type local:Sides}">
+        <ItemsControl ItemsSource="{Binding All, Mode=OneTime}" Focusable="False">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate><DataTemplate>
+                <Border x:Name="Card" Style="{StaticResource CardFace}" Margin="0,0,10,0">
+                    <StackPanel>
+                        <Border Height="170" Background="{DynamicResource Inset}" CornerRadius="5,5,0,0" ClipToBounds="True">
+                            <Grid>
+                                <Image Source="{Binding Photo, Mode=OneTime}" Stretch="Uniform" Margin="6" AutomationProperties.Name="Preview" />
+                                <TextBlock Text="{Binding Words, Mode=OneTime}" FontFamily="{StaticResource Mono}" FontSize="11" Foreground="{DynamicResource Soft}" TextWrapping="NoWrap" Margin="10,8" />
+                                <ContentPresenter Content="{Binding Drawing, Mode=OneTime}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Grid>
+                        </Border>
+                        <StackPanel Margin="14,10,14,12">
+                            <ContentControl x:Name="Fate" Style="{StaticResource Pill}" Content="Extra copy" Tag="{x:Static local:Status.Attention}" HorizontalAlignment="Left" Margin="0,0,0,8" />
+                            <TextBlock Text="{Binding Name, Mode=OneTime}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding Folder, Mode=OneTime}" Foreground="{DynamicResource Soft}" FontSize="12.5" TextWrapping="Wrap" Margin="0,2,0,0" />
+                            <TextBlock Text="{Binding Facts, Mode=OneTime}" FontSize="13" TextWrapping="Wrap" Margin="0,8,0,10" LineHeight="19" />
+                            <StackPanel Orientation="Horizontal"><ContentPresenter Content="{Binding Reveal, Mode=OneTime}" /></StackPanel>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+                <DataTemplate.Triggers><DataTrigger Binding="{Binding Stays, Mode=OneTime}" Value="True"><Setter TargetName="Fate" Property="Content" Value="This one stays" /><Setter TargetName="Fate" Property="Tag" Value="{x:Static local:Status.Good}" /><Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource Good}" /></DataTrigger></DataTemplate.Triggers>
+            </DataTemplate></ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type local:Explorer}">
+        <StackPanel Margin="14,12,14,14" local:Jump.To="{Binding Jumps}">
+            <ItemsControl ItemsSource="{Binding Crumbs}" Focusable="False" Margin="-2,0,0,8">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate><DataTemplate><StackPanel Orientation="Horizontal"><Button Style="{StaticResource Link}" Content="{Binding Label}" Command="{Binding}" FontWeight="SemiBold" /><Path Data="M0,0 L4,4 L0,8" Stroke="{DynamicResource Soft}" StrokeThickness="1.4" Margin="4,2,5,0" VerticalAlignment="Center" /></StackPanel></DataTemplate></ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <DockPanel Margin="0,0,0,10">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="12,0,-6,0">
+                    <Button x:Name="List" Content="List" Command="{Binding AsList}" Style="{StaticResource Choice}" /><Button x:Name="Bricks" Content="Blocks" Command="{Binding AsBlocks}" Style="{StaticResource Choice}" />
+                </StackPanel>
+                <Grid>
+                    <TextBox Text="{Binding Find, UpdateSourceTrigger=PropertyChanged, Delay=250}" AutomationProperties.Name="Search in this folder" />
+                    <TextBlock x:Name="Hint" Text="Search in here" Foreground="{DynamicResource Soft}" IsHitTestVisible="False" Margin="11,6,10,0" Visibility="Collapsed" />
+                </Grid>
+            </DockPanel>
+            <WrapPanel Margin="-14,2,0,2">
+                <ContentPresenter Content="{Binding Sorts}" />
+                <ContentPresenter Content="{Binding Ages}" />
+                <ContentPresenter x:Name="DriveRow" Content="{Binding DrivesShown}" Visibility="Collapsed" />
+                <ContentPresenter Content="{Binding Kinds}" />
+            </WrapPanel>
+            <Border x:Name="ListBack" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="4" Background="{DynamicResource Stage}" Height="430">
+                <ItemsControl ItemsSource="{Binding Rows}" Focusable="False" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel">
+                    <ItemsControl.Template><ControlTemplate TargetType="ItemsControl"><ScrollViewer CanContentScroll="True" VerticalScrollBarVisibility="Auto" Focusable="False"><ItemsPresenter /></ScrollViewer></ControlTemplate></ItemsControl.Template>
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                </ItemsControl>
+            </Border>
+            <local:StorageWall x:Name="Wall" Height="430" View="{Binding}" FocusVisualStyle="{StaticResource Focus}" AutomationProperties.Name="Folders and files as blocks" Visibility="Collapsed" />
+            <DockPanel Margin="0,10,0,0">
+                <ContentPresenter Content="{Binding TickAll}" DockPanel.Dock="Right" />
+                <TextBlock x:Name="Help" Text="{Binding Summary}" Foreground="{DynamicResource Soft}" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0" />
+            </DockPanel>
+        </StackPanel>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding Find}" Value=""><Setter TargetName="Hint" Property="Visibility" Value="Visible" /></DataTrigger>
+            <DataTrigger Binding="{Binding ManyDrives}" Value="True"><Setter TargetName="DriveRow" Property="Visibility" Value="Visible" /></DataTrigger>
+            <DataTrigger Binding="{Binding Looking}" Value="True"><Setter TargetName="ListBack" Property="Opacity" Value="0.45" /><Setter TargetName="Help" Property="Text" Value="Looking through your files" /></DataTrigger>
+            <DataTrigger Binding="{Binding Blocks}" Value="True"><Setter TargetName="ListBack" Property="Visibility" Value="Collapsed" /><Setter TargetName="Wall" Property="Visibility" Value="Visible" /><Setter TargetName="Bricks" Property="Background" Value="{DynamicResource Active}" /><Setter TargetName="Help" Property="Text" Value="Click a folder to zoom in and a file to tick it. Right-click ticks a folder. Ctrl and the mouse wheel zoom too." /></DataTrigger>
+            <DataTrigger Binding="{Binding Blocks}" Value="False"><Setter TargetName="List" Property="Background" Value="{DynamicResource Active}" /></DataTrigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
+
+    <!-- Live numbers -->
+    <DataTemplate DataType="{x:Type local:Gauges}">
+        <ItemsControl ItemsSource="{Binding All}" Focusable="False" Margin="8">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="3" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate><DataTemplate>
+                <Border Style="{StaticResource CardFace}" Background="{DynamicResource Stage}" Margin="6" Padding="12,9,12,10">
+                    <StackPanel>
+                        <DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding Value}" FontWeight="SemiBold" FontSize="16" /><TextBlock Text="{Binding Name, Mode=OneTime}" FontWeight="SemiBold" VerticalAlignment="Center" /></DockPanel>
+                        <local:Graph Points="{Binding Points}" Height="58" Margin="0,8,0,7" />
+                        <TextBlock Text="{Binding Detail}" Foreground="{DynamicResource Soft}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </Border>
+            </DataTemplate></ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type local:DriveBar}">
+        <StackPanel Margin="14,11,14,13">
+            <DockPanel Margin="0,0,0,7">
+                <TextBlock Text="{Binding Left}" DockPanel.Dock="Right" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" />
+                <TextBlock><Run Text="{Binding Name, Mode=OneTime}" FontWeight="SemiBold" /><Run Text="  " /><Run Text="{Binding Used, Mode=OneWay}" Foreground="{DynamicResource Soft}" /></TextBlock>
+            </DockPanel>
+            <Border Height="12" CornerRadius="3" BorderThickness="1" BorderBrush="{DynamicResource LineStrong}" Background="{DynamicResource Inset}">
+                <Border Background="{DynamicResource AccentFill}" CornerRadius="2"><Border.RenderTransform><ScaleTransform ScaleX="{Binding Share, Mode=OneWay}" /></Border.RenderTransform></Border>
+            </Border>
+        </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type local:Generator}">
+        <StackPanel Margin="14,12,14,13">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <ContentPresenter Content="{Binding Shorter}" Margin="0,0,6,0" />
+                    <TextBlock Text="{Binding Length}" VerticalAlignment="Center" MinWidth="86" TextAlignment="Center" />
+                    <ContentPresenter Content="{Binding Longer}" Margin="6,0,0,0" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal"><ContentPresenter Content="{Binding Kind}" /></StackPanel>
+            </DockPanel>
+            <Border Background="{DynamicResource Inset}" BorderBrush="{DynamicResource LineStrong}" BorderThickness="1" CornerRadius="5" Padding="12,9,9,9" Margin="0,10,0,10">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"><ContentPresenter Content="{Binding Again}" Margin="0,0,8,0" /><ContentPresenter Content="{Binding Copy}" /></StackPanel>
+                    <TextBlock Text="{Binding Value}" FontFamily="{StaticResource Mono}" FontSize="16" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0" />
+                </DockPanel>
+            </Border>
+            <ContentControl Style="{StaticResource Pill}" Content="{Binding Strength}" Tag="{Binding Look}" HorizontalAlignment="Left" />
+        </StackPanel>
+    </DataTemplate>
+
+    <Style x:Key="Fold" TargetType="ToggleButton">
+        <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}" />
+        <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+        <Setter Property="Template"><Setter.Value>
+            <ControlTemplate TargetType="ToggleButton">
+                <StackPanel Orientation="Horizontal" Background="Transparent">
+                    <Path x:Name="Arrow" Data="M0,0 L4.5,4.5 L0,9" Stroke="{DynamicResource Soft}" StrokeThickness="1.6" Width="11" VerticalAlignment="Center" Margin="1,2,6,0" />
+                    <TextBlock Text="{TemplateBinding Content}" FontSize="15" FontWeight="SemiBold" />
+                </StackPanel>
+                <ControlTemplate.Triggers><Trigger Property="IsChecked" Value="True"><Setter TargetName="Arrow" Property="Data" Value="M0,2 L4.5,6.5 L9,2" /></Trigger></ControlTemplate.Triggers>
+            </ControlTemplate>
+        </Setter.Value></Setter>
+    </Style>
+
+    <DataTemplate DataType="{x:Type local:Group}">
+        <StackPanel Margin="0,0,0,22">
+            <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" MaxWidth="430" /></Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center" Margin="1,0,16,0">
+                    <TextBlock x:Name="Title" Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" />
+                    <ToggleButton x:Name="Fold" Content="{Binding Title}" Style="{StaticResource Fold}" IsChecked="{Binding Open}" Visibility="Collapsed" HorizontalAlignment="Left" />
+                    <TextBlock x:Name="Detail" Text="{Binding Detail}" Foreground="{DynamicResource Soft}" FontSize="13" TextWrapping="Wrap" MaxWidth="700" HorizontalAlignment="Left" Margin="0,1,0,0" />
+                </StackPanel>
+                <ItemsControl x:Name="Buttons" Grid.Column="1" ItemsSource="{Binding Buttons}" Style="{StaticResource ButtonRow}" Margin="0,0,-8,-6" VerticalAlignment="Center" />
+            </Grid>
+            <Border x:Name="Slab" Style="{StaticResource CardFace}" Margin="0,9,0,0">
+                <!-- Each line draws its own divider on top. The first one tucks under the edge. -->
+                <Border ClipToBounds="True"><ItemsControl x:Name="List" ItemsSource="{Binding Items}" Focusable="False" Margin="0,-1,0,0" /></Border>
+            </Border>
+        </StackPanel>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding Detail}" Value="{x:Null}"><Setter TargetName="Detail" Property="Visibility" Value="Collapsed" /></DataTrigger>
+            <Trigger SourceName="List" Property="HasItems" Value="False"><Setter TargetName="Slab" Property="Visibility" Value="Collapsed" /></Trigger>
+            <DataTrigger Binding="{Binding Folds}" Value="True"><Setter TargetName="Fold" Property="Visibility" Value="Visible" /><Setter TargetName="Title" Property="Visibility" Value="Collapsed" /></DataTrigger>
+            <DataTrigger Binding="{Binding Open}" Value="False"><Setter TargetName="Slab" Property="Visibility" Value="Collapsed" /></DataTrigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
+</ResourceDictionary>

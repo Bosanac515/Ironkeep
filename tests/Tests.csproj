@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <UseWPF>true</UseWPF>
+    <!-- The security analyzer is for the app. It takes forever on one long test file. -->
+    <RunAnalyzers>false</RunAnalyzers>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\src\*.cs" Exclude="..\src\App.xaml.cs;..\src\MainWindow.xaml.cs;..\src\Controls.cs;..\src\Palette.cs" />
+    <EmbeddedResource Include="..\src\words.txt" LogicalName="words.txt" />
+    <EmbeddedResource Include="..\README.md" LogicalName="manual.md" />
+  </ItemGroup>
+</Project>

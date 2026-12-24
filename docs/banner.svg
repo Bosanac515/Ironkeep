@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 360" role="img" aria-label="BosaTek Ironkeep: nothing changes until you say so">
+  <style>
+    .m { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+    .lit { animation: light 9s ease-out infinite both; }
+    .watch { transform-origin: 232px 90px; animation: watch 9s ease-in-out infinite alternate; }
+    .flag { transform-origin: 232px 47px; animation: wave 1.6s ease-in-out infinite alternate; }
+    .crown { animation: crown 9s ease-in-out infinite both; }
+    @keyframes light { 0% { opacity: 0; } 5% { opacity: 1; } 86% { opacity: 1; } 94%, 100% { opacity: 0; } }
+    @keyframes watch { from { transform: rotate(-52deg); } to { transform: rotate(52deg); } }
+    @keyframes wave { from { transform: skewY(-7deg) scaleX(1); } to { transform: skewY(7deg) scaleX(.86); } }
+    @keyframes crown { 0%, 38% { opacity: 0; } 46%, 84% { opacity: 1; } 94%, 100% { opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) { .lit, .watch, .flag, .crown { animation: none; } }
+  </style>
+  <defs>
+    <linearGradient id="word" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#e6edf5"/><stop offset=".5" stop-color="#6ba0d6"/><stop offset="1" stop-color="#5bc496"/>
+    </linearGradient>
+    <radialGradient id="beam" cx="232" cy="90" r="150" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#6ba0d6" stop-opacity=".55"/><stop offset="1" stop-color="#6ba0d6" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#1f252e" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="1280" height="360" rx="18" fill="#15181c"/>
+  <rect width="1280" height="360" rx="18" fill="url(#grid)"/>
+
+  <g class="watch">
+    <path d="M232 90L195 -55A150 150 0 0 1 269 -55Z" fill="url(#beam)"/>
+  </g>
+
+  <path d="M232 76V36" stroke="#6b7789" stroke-width="3" stroke-linecap="round"/>
+  <path class="flag" d="M233 38L270 47L233 57Z" fill="#6ba0d6"/>
+
+  <path d="M156 70H176V80H194V70H214V80H250V70H270V80H288V70H308V92L298 99H166L156 92Z" fill="#2b313b" stroke="#6b7789" stroke-width="1.5" stroke-linejoin="round"/>
+  <path class="crown" d="M156 70H176V80H194V70H214V80H250V70H270V80H288V70H308V92L298 99H166L156 92Z" fill="none" stroke="#5bc496" stroke-width="2.5" stroke-linejoin="round"/>
+
+  <rect x="166" y="276" width="132" height="20" rx="3" fill="#22272f" stroke="#39414e"/>
+  <g class="lit" style="animation-delay:0.00s">
+    <rect x="166" y="276" width="132" height="20" rx="3" fill="#1e332a" stroke="#5bc496" stroke-width="1.5"/>
+    <path d="M175 286l4 4l7 -8" fill="none" stroke="#5bc496" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text class="m" x="196" y="290" font-size="13" fill="#d7e2ec">Antivirus</text>
+  </g>
+  <rect x="166" y="253" width="132" height="20" rx="3" fill="#22272f" stroke="#39414e"/>
+  <g class="lit" style="animation-delay:0.45s">
+    <rect x="166" y="253" width="132" height="20" rx="3" fill="#1e332a" stroke="#5bc496" stroke-width="1.5"/>
+    <path d="M175 263l4 4l7 -8" fill="none" stroke="#5bc496" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text class="m" x="196" y="267" font-size="13" fill="#d7e2ec">Firewall</text>
+  </g>
+  <rect x="166" y="230" width="132" height="20" rx="3" fill="#22272f" stroke="#39414e"/>
+  <g class="lit" style="animation-delay:0.90s">
+    <rect x="166" y="230" width="132" height="20" rx="3" fill="#1e332a" stroke="#5bc496" stroke-width="1.5"/>
+    <path d="M175 240l4 4l7 -8" fill="none" stroke="#5bc496" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text class="m" x="196" y="244" font-size="13" fill="#d7e2ec">Storage</text>
+  </g>
+  <rect x="166" y="207" width="132" height="20" rx="3" fill="#22272f" stroke="#39414e"/>
+  <g class="lit" style="animation-delay:1.35s">
+    <rect x="166" y="207" width="132" height="20" rx="3" fill="#1e332a" stroke="#5bc496" stroke-width="1.5"/>
+    <path d="M175 217l4 4l7 -8" fill="none" stroke="#5bc496" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text class="m" x="196" y="221" font-size="13" fill="#d7e2ec">Backup</text>
+  </g>
+  <rect x="166" y="184" width="132" height="20" rx="3" fill="#22272f" stroke="#39414e"/>
+  <g class="lit" style="animation-delay:1.80s">
+    <rect x="166" y="184" width="132" height="20" rx="3" fill="#1e332a" stroke="#5bc496" stroke-width="1.5"/>
+    <path d="M175 194l4 4l7 -8" fill="none" stroke="#5bc496" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text class="m" x="196" y="198" font-size="13" fill="#d7e2ec">Updates</text>
+  </g>
+  <rect x="166" y="161" width="132" height="20" rx="3" fill="#22272f" stroke="#39414e"/>
+  <g class="lit" style="animation-delay:2.25s">
+    <rect x="166" y="161" width="132" height="20" rx="3" fill="#1e332a" stroke="#5bc496" stroke-width="1.5"/>
+    <path d="M175 171l4 4l7 -8" fill="none" stroke="#5bc496" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text class="m" x="196" y="175" font-size="13" fill="#d7e2ec">Startup</text>
+  </g>
+  <rect x="166" y="138" width="132" height="20" rx="3" fill="#22272f" stroke="#39414e"/>
+  <g class="lit" style="animation-delay:2.70s">
+    <rect x="166" y="138" width="132" height="20" rx="3" fill="#1e332a" stroke="#5bc496" stroke-width="1.5"/>
+    <path d="M175 148l4 4l7 -8" fill="none" stroke="#5bc496" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text class="m" x="196" y="152" font-size="13" fill="#d7e2ec">Privacy</text>
+  </g>
+  <rect x="166" y="115" width="132" height="20" rx="3" fill="#22272f" stroke="#39414e"/>
+  <g class="lit" style="animation-delay:3.15s">
+    <rect x="166" y="115" width="132" height="20" rx="3" fill="#1e332a" stroke="#5bc496" stroke-width="1.5"/>
+    <path d="M175 125l4 4l7 -8" fill="none" stroke="#5bc496" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text class="m" x="196" y="129" font-size="13" fill="#d7e2ec">Passwords</text>
+  </g>
+
+  <path d="M158 299H306L314 336H150Z" fill="#22272f" stroke="#6b7789" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="M214 336V318a18 14 0 0 1 36 0V336M223 306V336M232 304V336M241 306V336M214 318H250M214 327H250" fill="none" stroke="#6b7789" stroke-width="1.5"/>
+
+  <text class="m" x="392" y="172" font-size="124" font-weight="700" fill="url(#word)" textLength="820" lengthAdjust="spacingAndGlyphs">IRONKEEP</text>
+  <text class="m" x="396" y="228" font-size="30" fill="#eff2f5" textLength="620" lengthAdjust="spacingAndGlyphs">nothing changes until you say so</text>
+  <text class="m" x="396" y="278" font-size="21" fill="#8b97a8" textLength="760" lengthAdjust="spacingAndGlyphs">health score · scans · privacy · backup · cleanup · Windows 11</text>
+</svg>
