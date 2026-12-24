@@ -13,7 +13,8 @@ function Is($what, $good, $said = '') {
 # In a window of its own, like a double-click. A script that waits for a key is stopped after the time is up.
 function Run($file, $seconds, $keys) {
     $out = "$env:RUNNER_TEMP\out$([guid]::NewGuid()).txt" # Ironkeep keeps the last one open while it runs
-    $p = Start-Process cmd.exe -ArgumentList "/c `"`"$file`" $(if ($keys) { "< `"$keys`"" }) > `"$out`" 2>&1`"" -PassThru
+    $typed = if ($keys) { '< "' + $keys + '"' }
+    $p = Start-Process cmd.exe -ArgumentList "/c `"`"$file`" $typed > `"$out`" 2>&1`"" -PassThru
     $null = $p.Handle
     $ended = $p.WaitForExit($seconds * 1000)
     if (-not $ended) { taskkill /t /f /pid $p.Id | Out-Null; Start-Sleep 1 }
