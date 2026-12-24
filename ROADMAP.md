@@ -6,6 +6,10 @@
 - Every change can be undone where Windows allows it, and nothing is removed without approval.
 - The window never freezes: slow work runs in the background and can be stopped. (idea from Arke)
 
+## Built, version 1.0 beta 5
+1. The Security page opens on PCs where Norton or another antivirus is in charge
+2. The README shows the command that installs the .NET 10 SDK
+
 ## Built, version 1.0 beta 4
 1. Backing up Kali has a Stop button, and the line keeps it when you come back to the page
 2. A slow drive no longer freezes the window at the end of a copy

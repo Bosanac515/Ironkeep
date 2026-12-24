@@ -5,7 +5,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Ironkeep.ico</ApplicationIcon>
     <Version>1.0.0</Version>
-    <InformationalVersion>1.0 beta 4</InformationalVersion>
+    <InformationalVersion>1.0 beta 5</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Company>BosaTek</Company>
     <Product>BosaTek Ironkeep</Product>

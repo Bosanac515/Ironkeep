@@ -881,6 +881,7 @@ if (Environment.GetEnvironmentVariable("IRONKEEP_COMMANDS") is { Length: > 0 } b
     job.Work("Files", 7); Is("never past the end", 1.0, job.Done);
     job.Finish(); Is("done", (false, 0), (job.Working, Item.Busy.Count));
 }
+Is("an empty entry from Windows is skipped", "norton", string.Join(",", Checks.Each(new object?[] { null, "norton" }, o => o.ToString())));
 Is("a setting Windows keeps for admins counts as not set", null, Checks.Try<string>(() => throw new System.Security.SecurityException()));
 {
     char letter = Environment.SystemDirectory[0];

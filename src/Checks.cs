@@ -131,7 +131,8 @@ public static class Checks
     public static List<T> Wmi<T>(string scope, string query, Func<object, T> map) =>
         Each(Call(Call(Create("WbemScripting.SWbemLocator"), "ConnectServer", ".", scope)!, "ExecQuery", query)!, map);
 
-    public static List<T> Each<T>(object collection, Func<object, T> map) => ((IEnumerable)collection).Cast<object>().Select(map).ToList();
+    // Windows can hand back an empty entry, as Defender does when another antivirus replaced it. OfType leaves those out.
+    public static List<T> Each<T>(object collection, Func<object, T> map) => ((IEnumerable)collection).OfType<object>().Select(map).ToList();
 
     public static object Create(string progId) => Activator.CreateInstance(Type.GetTypeFromProgID(progId, throwOnError: true)!)!;
 
