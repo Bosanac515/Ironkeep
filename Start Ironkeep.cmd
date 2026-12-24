@@ -70,7 +70,8 @@ rem The AI reads the same manual you do.
 copy /y "%~dp0README.md" "%WORK%\" >> "%LOGS%\build.log" 2>&1
 if errorlevel 1 goto failed
 "%NET%" build "%WORK%\src" -c Release --nologo -v minimal > "%LOGS%\build.log" 2>&1
-if errorlevel 1 goto failed
+rem A crash gives a number below zero, and "if errorlevel 1" would call that a success.
+if not "%errorlevel%"=="0" goto failed
 
 if not exist "%EXE%" (
   echo The build finished, but Ironkeep.exe is missing. Your antivirus may have removed it.
