@@ -28,9 +28,9 @@ A free security and PC-care app for Windows 11. It turns on and explains the pro
 
 ## Start it
 
-Download the project, unpack it, and double-click **Start Ironkeep.cmd**. It builds the app on your own PC from the code you can read here. It needs the .NET 10 SDK, and tells you how to get it if it's missing. After the first run, you can also open Ironkeep from the Start menu. Use Start Ironkeep.cmd again after an update. If Ironkeep is still open, it asks to close it first.
+Download the project, unpack it, and double-click **Start Ironkeep.cmd**. It builds the app on your own PC from the code you can read here. It needs Microsoft's free .NET 10 SDK, and offers to install it if it's missing. After the first run, you can also open Ironkeep from the Start menu. Use Start Ironkeep.cmd again after an update. If Ironkeep is still open, it asks to close it first.
 
-To install the .NET 10 SDK yourself, run this in Terminal, then open Start Ironkeep.cmd:
+To install the .NET 10 SDK yourself instead, run this in Terminal, then open Start Ironkeep.cmd:
 
 ```
 winget install -e --id Microsoft.DotNet.SDK.10

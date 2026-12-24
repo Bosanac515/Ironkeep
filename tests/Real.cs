@@ -43,7 +43,7 @@ static class Real
         }
 
         var curl = Path.Combine(Environment.SystemDirectory, "curl.exe");
-        await Admin.FirewallAsync(["Domain", "Private", "Public"], true);
+        await Admin.FirewallAsync(["domain", "private", "public"], true);
         Console.WriteLine($"blocking works here: {Checks.Idle() ?? "yes"}");
         Is("curl is online before", Online(curl));
         var blocked = await Fixes.BlockAppAsync(curl);

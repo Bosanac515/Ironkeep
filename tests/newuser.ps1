@@ -11,9 +11,9 @@ function Is($what, $good, $said = '') {
     Write-Host ("{0} {1} {2}" -f $(if ($good) { 'ok  ' } else { 'FAIL' }), $what, $said)
 }
 # In a window of its own, like a double-click. A script that waits for a key is stopped after the time is up.
-function Run($file, $seconds) {
-    $out = "$env:RUNNER_TEMP\out.txt"
-    $p = Start-Process cmd.exe -ArgumentList "/c `"`"$file`" > `"$out`" 2>&1`"" -PassThru
+function Run($file, $seconds, $keys) {
+    $out = "$env:RUNNER_TEMP\out$([guid]::NewGuid()).txt" # Ironkeep keeps the last one open while it runs
+    $p = Start-Process cmd.exe -ArgumentList "/c `"`"$file`" $(if ($keys) { "< `"$keys`"" }) > `"$out`" 2>&1`"" -PassThru
     $null = $p.Handle
     $ended = $p.WaitForExit($seconds * 1000)
     if (-not $ended) { taskkill /t /f /pid $p.Id | Out-Null; Start-Sleep 1 }
@@ -32,10 +32,19 @@ git archive --format=zip -o "$env:RUNNER_TEMP\Ironkeep-main.zip" HEAD
 $folder = "$env:USERPROFILE\Downloads\Ironkeep-main"
 Expand-Archive "$env:RUNNER_TEMP\Ironkeep-main.zip" $folder -Force
 
+# A PC without .NET: moved out of the way, and off the path.
 $path = $env:Path
+Rename-Item "$env:ProgramFiles\dotnet" 'dotnet-away'
 $env:Path = ($path -split ';' | Where-Object { $_ -notmatch 'dotnet' }) -join ';'
-$r = Run "$folder\Start Ironkeep.cmd" 20
-Is 'without .NET it stays open and says what to do' (-not $r.Ended -and $r.Said -match 'Microsoft.DotNet.SDK.10') "`n$($r.Said)"
+$r = Run "$folder\Start Ironkeep.cmd" 15
+Is 'without .NET it stays open and asks first' (-not $r.Ended -and $r.Said -match 'Press any key' -and -not (Test-Path "$env:ProgramFiles\dotnet")) "ended $($r.Ended)`n$($r.Said)"
+if (Test-Path "$env:LOCALAPPDATA\Microsoft\WindowsApps\winget.exe") {
+    Set-Content "$env:RUNNER_TEMP\keys.txt" "x`r`nY`r`nY`r`n"
+    $r = Run "$folder\Start Ironkeep.cmd" 600 "$env:RUNNER_TEMP\keys.txt"
+    Is 'after a key it gets .NET, builds and opens' ((Open).Count -eq 1) "ended $($r.Ended), code $($r.Code)`n$($r.Said)"
+    Close
+} else { Write-Host 'skip installing .NET: no winget here' }
+if (Test-Path "$env:ProgramFiles\dotnet") { Remove-Item "$env:ProgramFiles\dotnet-away" -Recurse -Force -ErrorAction SilentlyContinue } else { Rename-Item "$env:ProgramFiles\dotnet-away" 'dotnet' }
 $env:Path = $path
 
 $r = Run "$folder\Start Ironkeep.cmd" 240

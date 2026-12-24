@@ -38,16 +38,26 @@ pause
 exit /b 1
 
 :build
-dotnet --list-sdks 2>nul | "%SYS%\findstr.exe" /b "10." >nul
-if errorlevel 1 (
-  echo Ironkeep needs the .NET 10 SDK. Install it with this command, then try again:
-  echo.
-  echo   winget install -e --id Microsoft.DotNet.SDK.10
-  echo.
-  pause
-  exit /b 1
-)
+call :sdk
+if not errorlevel 1 goto ready
+echo Ironkeep builds itself on this PC, and that takes Microsoft's free .NET 10 SDK. It isn't installed yet.
+echo.
+echo Press any key to get it from Windows' own app catalog. It's a big download, and Windows asks for your permission.
+echo If you don't want it, close this window instead.
+pause >nul
+echo.
+"%LOCALAPPDATA%\Microsoft\WindowsApps\winget.exe" install -e --id Microsoft.DotNet.SDK.10 --source winget
+echo.
+call :sdk
+if not errorlevel 1 goto ready
+echo .NET wasn't installed. Get "SDK, x64" from Microsoft's page, then run this again:
+echo.
+echo   https://dotnet.microsoft.com/download/dotnet/10.0
+echo.
+pause
+exit /b 1
 
+:ready
 echo Getting Ironkeep ready. The first time takes about half a minute.
 rem Building writes small files beside the source, and ransomware protection stops that in Documents. So it builds a copy in AppData.
 if exist "%WORK%" rmdir /s /q "%WORK%"
@@ -59,7 +69,7 @@ if errorlevel 1 goto failed
 rem The AI reads the same manual you do.
 copy /y "%~dp0README.md" "%WORK%\" >> "%LOGS%\build.log" 2>&1
 if errorlevel 1 goto failed
-dotnet build "%WORK%\src" -c Release --nologo -v minimal > "%LOGS%\build.log" 2>&1
+"%NET%" build "%WORK%\src" -c Release --nologo -v minimal > "%LOGS%\build.log" 2>&1
 if errorlevel 1 goto failed
 
 if not exist "%EXE%" (
@@ -101,6 +111,14 @@ type "%LOGS%\build.log"
 echo.
 pause
 exit /b 1
+
+:sdk
+rem Looked for by its full path. A pipe that starts with a missing program ends the whole script without a word, and a fresh install isn't on this window's path yet.
+set "NET=%ProgramFiles%\dotnet\dotnet.exe"
+if not exist "%NET%" for %%D in (dotnet.exe) do set "NET=%%~$PATH:D"
+if not exist "%NET%" exit /b 1
+"%NET%" --list-sdks 2>nul | "%SYS%\findstr.exe" /b "10." >nul
+exit /b %errorlevel%
 
 :quit
 if exist "%EXE%" start "" "%EXE%" --quit
