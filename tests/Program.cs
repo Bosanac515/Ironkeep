@@ -46,6 +46,9 @@ Is("another firewall covers it", (Status.Good, "Norton 360 is on"), Pair(Verdict
 Is("another firewall is switched off", Status.Problem, Verdicts.Firewall([pub with { On = false }], [norton with { State = 262144 }]).Status);
 Is("incoming allowed", Status.Attention, Verdicts.Firewall([pub with { AllowsIncoming = true }], []).Status);
 Is("firewall silent", Status.Unknown, Verdicts.Firewall([], []).Status);
+Is("blocks work with Windows' firewall in charge", ((string?)null, (string?)null), (Verdicts.Idle([pub, home with { On = false }], []), Verdicts.Idle([pub], [norton with { State = 262144 }])));
+Is("another firewall is in charge, even when Windows calls its own on", true, Verdicts.Idle([pub, home], [norton])?.StartsWith("Norton 360 is this PC's firewall"));
+Is("blocks do nothing with the firewall off", true, Verdicts.Idle([pub with { On = false }, home], [])?.Contains("can still go online"));
 
 // Privacy
 Is("two on", (Status.Attention, "2 optional settings are on"), Pair(Verdicts.Privacy([new("A", "", true), new("B", "", true), new("C", "", null)])));
@@ -288,7 +291,7 @@ else Console.WriteLine("(restic isn't installed, so its tests were skipped)");
 using var server = new TcpListener(IPAddress.Loopback, 0); // plain sockets, because Windows' own web server can ask for admin rights
 server.Start();
 var site = $"http://127.0.0.1:{((IPEndPoint)server.LocalEndpoint).Port}/";
-var (reply, code, seen, auth) = ("", 200, "", "");
+var (reply, code, seen, auth, line1) = ("", 200, "", "", "");
 _ = Task.Run(async () =>
 {
     while (true)
@@ -315,6 +318,7 @@ _ = Task.Run(async () =>
                 }
                 var request = Encoding.UTF8.GetString([.. got]);
                 seen = request[(request.IndexOf("\r\n\r\n", StringComparison.Ordinal) + 4)..];
+                line1 = request.Split("\r\n")[0];
                 auth = request.Split("\r\n").FirstOrDefault(l => l.StartsWith("Authorization:", StringComparison.OrdinalIgnoreCase)) ?? "";
                 var body = Encoding.UTF8.GetBytes(reply);
                 await stream.WriteAsync(Encoding.ASCII.GetBytes($"HTTP/1.1 {code} X\r\nContent-Length: {body.Length}\r\nConnection: close\r\n{(code == 429 ? "Retry-After: 120\r\n" : "")}{(code == 302 ? $"Location: {site}stolen\r\n" : "")}\r\n"));
@@ -390,6 +394,20 @@ Is("leaked password", 9545824L, await Advisor.TimesBreachedAsync("password", def
 Is("unknown password", 0L, await Advisor.TimesBreachedAsync("zq8#Kd0-long-and-odd", default, site));
 code = 500;
 Is("breach service down", true, (await Says(() => Advisor.TimesBreachedAsync("x", default, site))).Contains("Try again later"));
+
+// Leaked email addresses, with answers shaped like the service's own code writes them
+(code, reply) = (200, """{"breaches":[["Adobe","Quiz"]],"email":"a+b@example.com","status":"success","breach_details":[{"name":"Quiz","breach_date":"2021-03-01T00:00:00+00:00","exposed_data":["Email addresses"]},{"name":"Ado\u202Ebe","breach_date":"2013-10-04","exposed_data":["Email addresses","Passwords"]}]}""");
+var leaks = await Advisor.BreachesAsync("a+b@example.com", default, site);
+Is("breaches, leaked passwords first, with nothing hidden in a name", "Adobe 2013 True | Quiz 2021 False", string.Join(" | ", leaks.Select(b => $"{b.Name} {b.Year} {b.Passwords}")));
+Is("the address can't change what's asked", "GET /a%2Bb%40example.com?details=true HTTP/1.1", line1);
+reply = """{"breaches":[["Adobe","Quiz"]],"email":"x","status":"success"}""";
+Is("names only still counts", 2, (await Advisor.BreachesAsync("a@example.com", default, site)).Count);
+foreach (var c in new[] { 200, 404 }) { (code, reply) = (c, """{"Error":"Not found","email":null}"""); Is($"not in any breach ({c})", 0, (await Advisor.BreachesAsync("a@example.com", default, site)).Count); }
+foreach (var (c, say, why) in new[] { (404, """{"Error":"Not found","email":"x","status":"failed"}""", "it broke"), (404, "<html>", "not the service"), (200, "{}", "empty"), (200, "[]", "a list"), (200, """{"breaches":[[]],"status":"success"}""", "no names"), (200, """{"breach_details":[{}],"breaches":7}""", "odd kinds"), (503, "{}", "down"), (429, "{}", "too many") })
+{ (code, reply) = (c, say); Is($"never good news by mistake: {why}", false, await Says(() => Advisor.BreachesAsync("a@example.com", default, site)) == "no error"); }
+line1 = "nothing";
+foreach (var odd in new[] { "", "me", "a@b", "a b@example.com", "a@example.com/../x", "a@example.com\n", new string('a', 250) + "@example.com" }) Is($"not an address: {odd.Length}", true, (await Says(() => Advisor.BreachesAsync(odd, default, site))).Contains("doesn't look like"));
+Is("and none of those were sent", "nothing", line1);
 server.Stop();
 Is("no internet", "Couldn't reach Groq. Check your internet connection.", await Says(() => ai.AdviseAsync("r", menu, default)));
 
@@ -609,6 +627,12 @@ Is("port opened on private networks only", (true, true, false), (port1.Worked, L
 Is("port closed again", (true, 0), ((await Fixes.UndoAsync(port1.Change!)).Worked, Store.Settings.Ports.Count));
 var rules = new List<(string, string?, int, int, bool, int, string?)> { ("Game", @"C:\Games\g.exe", 1, 1, true, 2, "*"), ("Windows part", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "System32", "svchost.exe"), 1, 1, true, 7, "80") };
 Network.Rules = () => rules;
+Checks.Idle = () => "Norton is in charge";
+var ranSoFar = ranAs.Count;
+Is("nothing is called blocked while another firewall is in charge", (false, 0, ranSoFar), ((await Fixes.BlockAppAsync(@"C:\a b\app.exe")).Worked, (await Fixes.FirewallManyAsync([("Ironkeep block one", @"C:\a b\one.exe", "block")])).Count(m => m.Result.Worked), ranAs.Count));
+Is("nor a port plainly open", true, (await Fixes.PortAsync(8081, true)).Say.Contains("isn't the one in charge"));
+Store.Settings.Ports.Clear();
+Checks.Idle = () => null;
 if (OperatingSystem.IsWindows()) Is("apps that accept connections", ("Game", "private networks", (string?)null), (Network.Visitors().Single().Name, Network.Visitors()[0].Networks, Network.Visitors()[0].Ports));
 Tools.ShowInstead = (exe, args, admin) => { ranAs.Add((Path.GetFileName(exe), args, admin)); if (args.Contains("add")) rules.Add(("Ironkeep block app", @"C:\a b\app.exe", 2, 0, true, 7, null)); if (args.Contains("delete")) rules.RemoveAll(r => r.Item1.StartsWith("Ironkeep")); return 0; };
 var block1 = await Fixes.BlockAppAsync(@"C:\a b\app.exe");
@@ -628,6 +652,12 @@ await Admin.RecoverAsync("C:", @"\Users\a b\", @"E:\my finds", true);
 Is("a last backslash can't swallow the quote", true, Last().Contains(@"'C:' 'E:\my finds' '/extensive' '/n' '\Users\a b\\' '/a' '/o:b'"));
 await Admin.RecoverAsync("C:", @"\Users\me\it's $(calc)*", @"E:\", false);
 Is("a file name can't become a command", true, Last().Contains(@"'\Users\me\it''s $(calc)*'"));
+
+// Daily scan
+var daily = Defense.Switches.Single(d => d.Id == "daily");
+Is("daily scan: on only with Defender's daily plan, quick, and catching up", (1, 0, 0, 0, 0), (daily.Look!(new { DisableCatchupQuickScan = false, ScanScheduleDay = 0, ScanParameters = 1 }), daily.Look!(new { DisableCatchupQuickScan = true, ScanScheduleDay = 0, ScanParameters = 1 }), daily.Look!(new { DisableCatchupQuickScan = false, ScanScheduleDay = 8, ScanParameters = 1 }), daily.Look!(new { DisableCatchupQuickScan = false, ScanScheduleDay = 0, ScanParameters = 2 }), daily.Look!(new { DisableCatchupQuickScan = (object?)null, ScanScheduleDay = 0, ScanParameters = 1 })));
+await Admin.DefenderOptionsAsync([(daily, true), (pick, true)]);
+Is("daily scan goes in with the other options", true, Last().Contains("Set-MpPreference -ScanScheduleDay Everyday -ScanParameters QuickScan -ScanScheduleTime 12:00:00 -ScanScheduleQuickScanTime 12:00:00 -DisableCatchupQuickScan $false -PUAProtection Enabled"));
 
 // Block unfamiliar apps
 var strangers = Defense.Switches.Single(d => d.Id == Defense.Unfamiliar);
@@ -705,7 +735,7 @@ Is("a table that's cut short", 0, Network.Read([9, 0, 0, 0, 5, 0], false).Count)
 
 // Scheduled cleaning
 var tasks = new List<string?>();
-Schedule.Write = tasks.Add; Schedule.Next = () => now;
+Schedule.Write = (_, xml) => tasks.Add(xml); Schedule.Next = _ => now;
 var task1 = System.Xml.Linq.XDocument.Parse(Schedule.Xml(@"C:\a & b\<x>.exe", "Monthly", new(2026, 12, 23, 13, 0, 0), "S-1-5-21-1").Replace("UTF-16", "utf-8"));
 string Of1(string name) => string.Join(',', task1.Descendants().Where(e => e.Name.LocalName == name).Select(e => e.Value));
 Is("the task runs as you, with your program, from tomorrow", ("LeastPrivilege", @"C:\a & b\<x>.exe", "--clean", "2026-12-24T12:00:00", 12), (Of1("RunLevel"), Of1("Command"), Of1("Arguments"), Of1("StartBoundary"), task1.Descendants().First(e => e.Name.LocalName == "Months").Elements().Count()));
@@ -717,6 +747,13 @@ foreach (var a in Schedule.Allowed.ToList()) Schedule.Choose(a, false);
 Is("nothing chosen stays nothing", 0, Schedule.Allowed.Count(Schedule.Chosen));
 Schedule.Choose(Cleanup.All.Single(a => a.Id == "crashes"), true);
 Is("one chosen", "crashes", string.Join(' ', Schedule.Allowed.Where(Schedule.Chosen).Select(a => a.Id)));
+var note1 = Schedule.Xml("x", "Weekly", new(2026, 12, 23, 9, 0, 0), "", remind: true);
+Is("the reminder also runs on battery, and Windows never closes it", (true, true, true, true), (note1.Contains("--remind"), note1.Contains("<DisallowStartIfOnBatteries>false"), note1.Contains("PT0S"), note1.Contains("LeastPrivilege")));
+Settings Backed(double? daysAgo, bool on = true, string? to = @"E:\b") => new() { RemindBackup = on, BackupTo = to, LastBackup = daysAgo is { } d ? now.AddDays(-d) : null };
+Is("overdue backups", ("Your last backup was 7 days ago", "Your backup is set up, but it hasn't run yet"), (Schedule.Overdue(Backed(6.9), now), Schedule.Overdue(Backed(null), now)));
+Is("no reminder when it's recent, off or not set up", ((string?)null, (string?)null, (string?)null, false), (Schedule.Overdue(Backed(5), now), Schedule.Overdue(Backed(30, on: false), now), Schedule.Overdue(Backed(30, to: null), now), new Settings().RemindBackup));
+Store.Settings.RemindBackup = true;
+Is("reminders off means off", (true, false, (string?)null), (Schedule.Remind(false).Worked, Store.Settings.RemindBackup, tasks[^1]));
 Is("a made-up schedule is refused", true, await Says(() => { Schedule.Set("Hourly"); return Task.CompletedTask; }) != "no error");
 Store.Settings.CleanEvery = "Weekly";
 var kept1 = Store.Remember(new() { Title = "something you can undo", Kind = "privacy" });

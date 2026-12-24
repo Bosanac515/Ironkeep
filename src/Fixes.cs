@@ -112,7 +112,7 @@ public static class Fixes
         Store.Settings.Ports.RemoveAll(p => p == port);
         if (open) Store.Settings.Ports.Add(port);
         Store.Save();
-        return new(true, $"Port {port} is {(open ? "open" : "closed")}", Store.Remember(new() { Title = $"{(open ? "Opened" : "Closed")} port {port}", Kind = open ? "port" : "note", Data = new() { ["port"] = PrivacySwitch.Text(port) } }));
+        return new(true, $"Port {port} is {(open ? "open" : "closed")}{(open && Checks.Idle() is not null ? " in Windows' firewall, but that isn't the one in charge right now" : "")}", Store.Remember(new() { Title = $"{(open ? "Opened" : "Closed")} port {port}", Kind = open ? "port" : "note", Data = new() { ["port"] = PrivacySwitch.Text(port) } }));
     }
 
     public static async Task<Outcome> BlockAppAsync(string program)
@@ -120,6 +120,7 @@ public static class Fixes
         var app = System.IO.Path.GetFileNameWithoutExtension(program);
         var rule = Network.BlockPrefix + app;
         if (Network.Blocked().Any(b => b.Program.Equals(program, StringComparison.OrdinalIgnoreCase))) return new(false, $"{app} is already blocked.");
+        if (Checks.Idle() is { } idle) return new(false, idle);
         switch (await Admin.BlockAsync(rule, program)) { case null: return new(false, SaidNo); case not 0 and var code: return new(false, Refused(code.Value)); }
         if (!Network.Blocked().Any(b => b.Name == rule)) return new(false, "Windows didn't keep the rule.");
         return new(true, $"{app} can't go online any more", Store.Remember(new() { Title = $"Blocked {app} from the internet", Kind = "block", Data = new() { ["rule"] = rule } }));
@@ -142,6 +143,7 @@ public static class Fixes
     /// <summary>Several firewall changes at once. Looks at the rules afterwards, so it only claims what Windows really did.</summary>
     public static async Task<List<(string What, Outcome Result)>> FirewallManyAsync(IReadOnlyList<(string Name, string Program, string Do)> changes)
     {
+        if (changes.Any(c => c.Do == "block") && Checks.Idle() is { } idle) return [.. changes.Select(c => (System.IO.Path.GetFileNameWithoutExtension(c.Program), new Outcome(false, idle)))];
         if (await Admin.FirewallRulesAsync(changes) is null) return [.. changes.Select(c => (System.IO.Path.GetFileNameWithoutExtension(c.Program), new Outcome(false, SaidNo)))];
         var (blocked, visitors) = (Network.Blocked(), Network.Visitors());
         return [.. changes.Select(c =>

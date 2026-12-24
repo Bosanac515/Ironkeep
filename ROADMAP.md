@@ -6,6 +6,13 @@
 - Every change can be undone where Windows allows it, and nothing is removed without approval.
 - The window never freezes: slow work runs in the background and can be stopped. (idea from Arke)
 
+## Built, version 1.0 beta 6
+1. The Firewall page says when another firewall, such as Norton's, is in charge, and never calls an app blocked when it may still be online
+2. Has your email address leaked? Looks it up in known breaches with XposedOrNot
+3. A daily quick scan by Defender around noon that catches up when it was missed
+4. A weekly note when a backup is overdue
+5. The castle's walls and gate turn green when every layer is good
+
 ## Built, version 1.0 beta 5
 1. The Security page opens on PCs where Norton or another antivirus is in charge
 2. The README shows the command that installs the .NET 10 SDK
@@ -94,9 +101,8 @@ There is no admin helper. Admin changes run Microsoft's signed tools instead, wh
 ## Later
 - Signed installer (Ironkeep-Setup.exe) with its own uninstaller, then a winget listing
 - Code signing before a download for everyone
-- Choose a license before the code goes public
-- Scheduled backups, and a reminder when one is overdue
-- Email breach monitoring inside Ironkeep (Have I Been Pwned's free alerts are an add-on for now)
+- Scheduled backups that run by themselves
+- Watching an email address for new breaches (Have I Been Pwned's free alerts do that for now)
 - Arke as an optional install after a security check. It's AGPL-3.0, so borrow ideas only, not code.
 - A second backup place that runs at the same time
 - Pentest each release

@@ -33,7 +33,7 @@
   <path class="flag" d="M233 38L270 47L233 57Z" fill="#6ba0d6"/>
 
   <path d="M156 70H176V80H194V70H214V80H250V70H270V80H288V70H308V92L298 99H166L156 92Z" fill="#2b313b" stroke="#6b7789" stroke-width="1.5" stroke-linejoin="round"/>
-  <path class="crown" d="M156 70H176V80H194V70H214V80H250V70H270V80H288V70H308V92L298 99H166L156 92Z" fill="none" stroke="#5bc496" stroke-width="2.5" stroke-linejoin="round"/>
+  <path class="crown" d="M156 70H176V80H194V70H214V80H250V70H270V80H288V70H308V92L298 99H166L156 92Z" fill="#1e332a" stroke="#5bc496" stroke-width="2.5" stroke-linejoin="round"/>
 
   <rect x="166" y="276" width="132" height="20" rx="3" fill="#22272f" stroke="#39414e"/>
   <g class="lit" style="animation-delay:0.00s">
@@ -86,6 +86,10 @@
 
   <path d="M158 299H306L314 336H150Z" fill="#22272f" stroke="#6b7789" stroke-width="1.5" stroke-linejoin="round"/>
   <path d="M214 336V318a18 14 0 0 1 36 0V336M223 306V336M232 304V336M241 306V336M214 318H250M214 327H250" fill="none" stroke="#6b7789" stroke-width="1.5"/>
+  <g class="crown" fill="none" stroke="#5bc496" stroke-linejoin="round">
+    <path d="M158 299H306L314 336H150Z" fill="#1e332a" stroke-width="2.5"/>
+    <path d="M214 336V318a18 14 0 0 1 36 0V336M223 306V336M232 304V336M241 306V336M214 318H250M214 327H250" stroke-width="1.5"/>
+  </g>
 
   <text class="m" x="392" y="172" font-size="124" font-weight="700" fill="url(#word)" textLength="820" lengthAdjust="spacingAndGlyphs">IRONKEEP</text>
   <text class="m" x="396" y="228" font-size="30" fill="#eff2f5" textLength="620" lengthAdjust="spacingAndGlyphs">nothing changes until you say so</text>

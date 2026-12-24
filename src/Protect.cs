@@ -28,6 +28,8 @@ public record DefenderSwitch(string Id, string Title, string Detail, string Sett
 {
     /// <summary>Microsoft's ID when this is one of Defender's attack surface reduction rules, which are set differently.</summary>
     public string? Rule { get; init; }
+    /// <summary>For an option that takes more than one setting to judge. Returns what IsOn gets.</summary>
+    public Func<object, int>? Look { get; init; }
 }
 
 public static class Defense
@@ -38,6 +40,10 @@ public static class Defense
         new("network", "Block dangerous sites in every app", "Extends Edge's warnings about scam and malware sites to all your apps and browsers.", "EnableNetworkProtection", "Enabled", "Disabled", n => n == 1),
         new("ransomware", "Ransomware protection", "Only apps Windows trusts can change files in Documents, Pictures and Desktop. You choose which of your own apps to allow first. If you write code in those folders, leave this off: it can stop tools like dotnet, Python and Node from saving files, so builds fail. It never turns OneDrive on, even if Windows suggests it.", "EnableControlledFolderAccess", "Enabled", "Disabled", n => n is 1 or 3),
         new("cloud", "Check new files online", "Defender asks Microsoft about files it has never seen, so new malware is caught sooner.", "MAPSReporting", "Advanced", "Disabled", n => n > 0),
+        // Several settings, but one switch. Without the last one, Defender skips the scan for good when the PC is off at that hour.
+        new("daily", "Quick scan every day", "Defender plans a daily scan for 2 AM and skips it if your PC is off. This moves it to about noon and catches up after two missed days. It waits until you're not using the PC.",
+            "ScanScheduleDay", $"Everyday -ScanParameters QuickScan -ScanScheduleTime 12:00:00 -ScanScheduleQuickScanTime 12:00:00 -DisableCatchupQuickScan $false", $"Everyday -ScanScheduleTime 02:00:00 -ScanScheduleQuickScanTime 00:00:00 -DisableCatchupQuickScan $true", n => n == 1)
+            { Look = o => Checks.Get(o, "DisableCatchupQuickScan") is false && Checks.Number(o, "ScanScheduleDay") == 0 && Checks.Number(o, "ScanParameters") != 2 ? 1 : 0 },
         new(Unfamiliar, "Block unfamiliar apps", "Stops programs that few people have and nobody vouches for. It does a similar job to Smart App Control, but you can allow the ones you know. It may stop small tools at first.", "AttackSurfaceReductionRules_Ids", "Enabled", "Disabled", n => n is 1 or 6) { Rule = "01443614-cd74-433a-b99e-2ecdc07bfc25" },
     ];
     public const string Unfamiliar = "unfamiliar";
@@ -47,7 +53,7 @@ public static class Defense
 
     /// <summary>Swapped out by tests. Null when Defender isn't answering, usually because another antivirus is in charge.</summary>
     public static Func<Dictionary<string, int>?> Read { get; set; } = () =>
-        Checks.Try(() => Checks.Wmi(@"root\Microsoft\Windows\Defender", "SELECT * FROM MSFT_MpPreference", o => Switches.ToDictionary(s => s.Id, s => s.Rule is null ? Checks.Number(o, s.Setting) : RuleState(o, s.Rule))).FirstOrDefault());
+        Checks.Try(() => Checks.Wmi(@"root\Microsoft\Windows\Defender", "SELECT * FROM MSFT_MpPreference", o => Switches.ToDictionary(s => s.Id, s => s.Look?.Invoke(o) ?? (s.Rule is null ? Checks.Number(o, s.Setting) : RuleState(o, s.Rule)))).FirstOrDefault());
 
     static int RuleState(object o, string rule)
     {

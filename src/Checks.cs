@@ -49,6 +49,9 @@ public static class Checks
 
     static Report Firewall() => Verdicts.Firewall(FirewallProfiles(), Try(() => Products("FirewallProduct")) ?? []);
 
+    /// <summary>Why blocking an app wouldn't work right now, or null when it does. Swapped out by tests.</summary>
+    public static Func<string?> Idle { get; set; } = () => Verdicts.Idle(Try(FirewallProfiles) ?? [], Try(() => Products("FirewallProduct")) ?? []);
+
     public static List<FirewallProfile> FirewallProfiles()
     {
         var policy = Create("HNetCfg.FwPolicy2");

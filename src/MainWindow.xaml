@@ -117,6 +117,11 @@
                 <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True"><Setter TargetName="Bracket" Property="Visibility" Value="Visible" /></DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
+        <!-- The walls around the layers turn green with the last one. -->
+        <Style x:Key="Wall" TargetType="Path">
+            <Setter Property="Fill" Value="{DynamicResource StoneCourse}" /><Setter Property="Stroke" Value="{DynamicResource StoneEdge}" /><Setter Property="StrokeThickness" Value="1.5" /><Setter Property="StrokeLineJoin" Value="Round" />
+            <Style.Triggers><DataTrigger Binding="{Binding AllGood}" Value="True"><Setter Property="Fill" Value="{DynamicResource GoodCourse}" /><Setter Property="Stroke" Value="{DynamicResource Good}" /></DataTrigger></Style.Triggers>
+        </Style>
         <Style x:Key="PlainItem" TargetType="ListBoxItem">
             <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}" /><Setter Property="AutomationProperties.Name" Value="{Binding SpokenName}" /><Setter Property="Cursor" Value="Hand" />
             <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><ContentPresenter /></ControlTemplate></Setter.Value></Setter>
@@ -183,14 +188,14 @@
                                 <Canvas Height="46" Width="232">
                                     <!-- The flag flies only when every layer is good. -->
                                     <Path Data="M116,0 V22 M116,1 L136,6 L116,11" Stroke="{DynamicResource Good}" Fill="{DynamicResource Good}" StrokeThickness="1.6" Visibility="{Binding AllGood, Converter={StaticResource IfTrue}}" />
-                                    <Path Data="M26,14 H52 V24 H72 V14 H100 V24 H132 V14 H160 V24 H180 V14 H206 V36 L198,43 H34 L26,36 Z" Fill="{DynamicResource StoneCourse}" Stroke="{DynamicResource StoneEdge}" StrokeThickness="1.5" StrokeLineJoin="Round" />
+                                    <Path Data="M26,14 H52 V24 H72 V14 H100 V24 H132 V14 H160 V24 H180 V14 H206 V36 L198,43 H34 L26,36 Z" Style="{StaticResource Wall}" />
                                     <Path Data="M28,33.5 H204" Stroke="{DynamicResource Mortar}" />
                                 </Canvas>
                                 <ListBox ItemsSource="{Binding Tower}" SelectedItem="{Binding Selected}" Style="{StaticResource PlainList}" ItemContainerStyle="{StaticResource PlainItem}" ItemTemplate="{StaticResource Course}" AutomationProperties.Name="Layers of your PC's protection" />
                                 <Canvas Height="38" Width="232">
-                                    <Path Data="M26,1 H206 L212,37 H20 Z" Fill="{DynamicResource StoneCourse}" Stroke="{DynamicResource StoneEdge}" StrokeThickness="1.5" StrokeLineJoin="Round" />
-                                    <Path Data="M98,37 V15 C98,5 134,5 134,15 V37 Z" Fill="{DynamicResource Gate}" Stroke="{DynamicResource StoneEdge}" StrokeThickness="1.3" />
-                                    <Path Data="M107,9 V37 M116,8 V37 M125,9 V37 M98,18 H134 M98,27 H134" Stroke="{DynamicResource StoneEdge}" StrokeThickness="1.1" />
+                                    <Path Data="M26,1 H206 L212,37 H20 Z" Style="{StaticResource Wall}" />
+                                    <Path Data="M98,37 V15 C98,5 134,5 134,15 V37 Z" Style="{StaticResource Wall}" Fill="{DynamicResource Gate}" StrokeThickness="1.3" />
+                                    <Path Data="M107,9 V37 M116,8 V37 M125,9 V37 M98,18 H134 M98,27 H134" Style="{StaticResource Wall}" Fill="{x:Null}" StrokeThickness="1.1" />
                                 </Canvas>
                             </StackPanel>
                         </Border>

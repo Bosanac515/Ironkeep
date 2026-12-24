@@ -17,7 +17,10 @@ public class AdvisorException(string message) : Exception(message);
 
 public record Answer(string Text, string? Page);
 
-public class Advisor(string provider, string key, string? model = null, string? address = null)
+/// <summary>One leak an email address turned up in, and what was in it.</summary>
+public record Breach(string Name, int? Year, IReadOnlyList<string> Leaked) { public bool Passwords => Leaked.Any(l => l.Contains("password", StringComparison.OrdinalIgnoreCase)); }
+
+public partial class Advisor(string provider, string key, string? model = null, string? address = null)
 {
     /// <summary>The AI you chose, with your key. Null until there's a key. Swapped out by tests.</summary>
     public static Func<Advisor?> Mine { get; set; } = () => Store.Unseal(Store.Settings.AiKey) is { } key ? new(Store.Settings.Provider, key, Store.Settings.Model) : null;
@@ -220,13 +223,53 @@ public class Advisor(string provider, string key, string? model = null, string? 
         using var request = new HttpRequestMessage(HttpMethod.Get, address + print[..5]);
         request.Headers.Add("Add-Padding", "true");
         request.Headers.UserAgent.ParseAdd("BosaTek-Ironkeep");
+        foreach (var line in (await BreachServiceAsync(request, stop)).Split('\n'))
+            if (line.Split(':') is [var rest, var count] && rest.Trim().Equals(print[5..], StringComparison.OrdinalIgnoreCase)) return long.TryParse(count.Trim(), out var n) ? n : 1;
+        return 0;
+    }
+
+    public static bool IsEmail(string text) => text.Length <= 254 && Address().IsMatch(text);
+    [GeneratedRegex(@"^[^@\s/\\]+@[^@\s/\\]+\.[^@\s/\\.]{2,}\z")] private static partial Regex Address();
+
+    /// <summary>
+    /// The known breaches an email address is in. Unlike a password, the whole address has to be sent.
+    /// Only a clear "not found" counts as none, so a service that's down never looks like good news.
+    /// </summary>
+    public static async Task<List<Breach>> BreachesAsync(string email, CancellationToken stop, string address = "https://api.xposedornot.com/v1/check-email/")
+    {
+        if (!IsEmail(email)) throw new AdvisorException("That doesn't look like an email address.");
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"{address}{Uri.EscapeDataString(email)}?details=true");
+        request.Headers.UserAgent.ParseAdd("BosaTek-Ironkeep");
+        var said = await BreachServiceAsync(request, stop, HttpStatusCode.NotFound);
+        try
+        {
+            using var doc = JsonDocument.Parse(said);
+            var all = doc.RootElement;
+            List<Breach> found = all.TryGetProperty("breach_details", out var details) && details.ValueKind == JsonValueKind.Array
+                ? [.. details.EnumerateArray().Select(b =>
+                {
+                    var leaked = b.TryGetProperty("exposed_data", out var data) && data.ValueKind == JsonValueKind.Array ? data.EnumerateArray().Where(d => d.ValueKind == JsonValueKind.String).Select(d => Plain(d.GetString()!, 40)).Take(20).ToList() : [];
+                    return new Breach(Text(b, "name", 60), Text(b, "breach_date", 10) is [_, _, _, _, ..] d && int.TryParse(d[..4], out var year) ? year : null, leaked);
+                }).Where(b => b.Name.Length > 0).OrderByDescending(b => b.Passwords).ThenByDescending(b => b.Year)] : [];
+            // Names only, in a list inside a list.
+            if (found.Count == 0 && all.TryGetProperty("breaches", out var names) && names.ValueKind == JsonValueKind.Array)
+                found = [.. names.EnumerateArray().SelectMany(n => n.ValueKind == JsonValueKind.Array ? n.EnumerateArray() : Enumerable.Empty<JsonElement>()).Where(n => n.ValueKind == JsonValueKind.String).Select(n => new Breach(Plain(n.GetString()!, 60), null, []))];
+            if (found.Count > 0) return found;
+            // The service also says "Not found" when it breaks, but then it adds that it failed.
+            if (Text(all, "Error", 20) == "Not found" && Text(all, "status", 20) != "failed") return [];
+        }
+        catch (Exception e) when (e is JsonException or InvalidOperationException) { Log.Write("breach", $"unreadable answer: {e.GetType().Name}"); }
+        throw new AdvisorException("The breach service couldn't check that address. That doesn't mean it's safe. Try again later.");
+    }
+
+    static async Task<string> BreachServiceAsync(HttpRequestMessage request, CancellationToken stop, HttpStatusCode alsoFine = HttpStatusCode.OK)
+    {
         try
         {
             using var response = await web.SendAsync(request, stop);
-            if (!response.IsSuccessStatusCode) throw new AdvisorException($"The breach service answered with an error (code {(int)response.StatusCode}). Try again later.");
-            foreach (var line in (await response.Content.ReadAsStringAsync(stop)).Split('\n'))
-                if (line.Split(':') is [var rest, var count] && rest.Trim().Equals(print[5..], StringComparison.OrdinalIgnoreCase)) return long.TryParse(count.Trim(), out var n) ? n : 1;
-            return 0;
+            if (response.StatusCode == HttpStatusCode.TooManyRequests) throw new AdvisorException("You've used up the free checks for now. Try again in an hour.");
+            if (!response.IsSuccessStatusCode && response.StatusCode != alsoFine) throw new AdvisorException($"The breach service answered with an error (code {(int)response.StatusCode}). Try again later.");
+            return await response.Content.ReadAsStringAsync(stop);
         }
         catch (HttpRequestException e) { Log.Error("breach", e); throw new AdvisorException("Couldn't reach the breach service. Check your internet connection."); }
         catch (OperationCanceledException) when (!stop.IsCancellationRequested) { throw new AdvisorException("The breach service took too long to answer. Try again."); }

@@ -201,21 +201,20 @@ public class SecurityPage : Page
 }
 
 /// <summary>Web and app addresses pages may open, besides Windows' own settings.</summary>
-public static class MainPages { public const string ThreatInfo = "https://go.microsoft.com/fwlink/?linkid=142185&threatid=", SecondOpinion = "https://www.virustotal.com/gui/file/", ProtonGuide = "https://protonvpn.com/support/wireguard-configurations"; }
+public static class MainPages { public const string ThreatInfo = "https://go.microsoft.com/fwlink/?linkid=142185&threatid=", SecondOpinion = "https://www.virustotal.com/gui/file/", ProtonGuide = "https://protonvpn.com/support/wireguard-configurations", BreachSource = "https://xposedornot.com/"; }
 
 public class FirewallPage : Page
 {
     public FirewallPage() : base("Firewall", "M2,4 H18 V16 H2 Z M2,8 H18 M2,12 H18 M7,4 V8 M13,4 V8 M10,8 V12 M5,12 V16 M14,12 V16", "Who can reach this PC, and which apps can go online.") =>
         Basket = new("app ticked", "apps ticked", "One Windows prompt for all of them", "Review and apply", ApplyAsync, ClearPicks);
 
-    readonly Group state = new("Windows Firewall", "It treats networks differently. Use Public for cafés, hotels and school. Use Private only at home."), blocked = new("Blocked from the internet", "These apps still work, but can't send or receive anything."),
+    readonly Group state = new("Windows Firewall", "It treats networks differently. Use Public for cafés, hotels and school. Use Private only at home."), blocked = new("Blocked from the internet"),
         online = new("Online right now", "Apps with an open connection to somewhere else when you opened this page."),
-        visitors = new("Apps that accept connections", "Other devices can connect to these. Turn off any you don't recognize. Windows' own parts aren't listed.") { Folds = true };
+        visitors = new("Apps that accept connections") { Folds = true };
 
     protected override Task LoadAsync()
     {
         Top.Add(new("Open firewall settings", () => Host.Open("windowsdefender://network")));
-        blocked.Offer(new Press("Block an app", async () => { if (Host.PickFile("Choose the app to block", "Apps|*.exe") is { } f) await BlockAsync(f); }));
         online.Offer(TickAll(online), new Press("Look again", AgainAsync));
         visitors.Offer(TickAll(visitors));
         foreach (var g in new[] { state, online, blocked, visitors }) Groups.Add(g);
@@ -226,7 +225,12 @@ public class FirewallPage : Page
     protected override async Task AgainAsync()
     {
         var report = await Task.Run(() => Checks.Try(() => Checks.All.First(c => c.Name == "Firewall").Run(default))) ?? Ironkeep.Report.Failed("Windows didn't report its firewall settings.");
+        var idle = await Task.Run(Checks.Idle);
         state.With([.. report.Findings.Select(f => new Item(f.Title, f.Detail, f.Status))]);
+        if (idle is not null) state.Items.Insert(0, new Item("Blocking apps doesn't work from here right now", idle, Status.Attention));
+        blocked.Offer(idle is not null ? [] : [new Press("Block an app", async () => { if (Host.PickFile("Choose the app to block", "Apps|*.exe") is { } f) await BlockAsync(f); })]);
+        blocked.Detail = idle is null ? "These apps still work, but can't send or receive anything." : "These blocks are saved in Windows' firewall, which isn't in charge right now. The apps may still be online.";
+        visitors.Detail = $"Other devices can connect to these. Turn off any you don't recognize. Windows' own parts aren't listed.{(idle is null ? "" : " These are Windows' rules, and Windows' firewall isn't in charge right now.")}";
         state.Offer(report.Findings.Any(f => f.Status >= Status.Attention) ? [new Press("Turn firewall on", async () => { await Actions.FirewallAsync(); await AgainAsync(); }, true)] : []);
 
         var (stopped, allowed, talking) = await Task.Run(() => (Checks.Try(Network.Blocked) ?? [], Checks.Try(Network.Visitors) ?? [], Checks.Try(Network.Online) ?? []));
@@ -234,14 +238,14 @@ public class FirewallPage : Page
         online.With([.. talking.Select(object (t) =>
         {
             var own = t.Program is null || Disk.Inside(t.Program, windows);
-            var free = !own && !stopped.Any(b => b.Program.Equals(t.Program, StringComparison.OrdinalIgnoreCase));
+            var free = idle is null && !own && !stopped.Any(b => b.Program.Equals(t.Program, StringComparison.OrdinalIgnoreCase));
             var line = new Item(t.Program is null ? t.Name : Trust.NameOf(t.Program), t.Program is null ? "Windows won't say more about this one. It's part of Windows, or it runs as admin." : Trust.Known(t.Name, t.Program)?.About ?? t.Program, Status.Info,
                 !free ? [] : [new Press("Block", () => BlockAsync(t.Program!))]) { Of = free ? (Network.BlockPrefix + Path.GetFileNameWithoutExtension(t.Program!), t.Program!, "block") : null, Change = "Will be blocked", Tags = [own && t.Program is not null ? "Part of Windows" : $"{Count(t.Places, "place", "places")}"] }.WithPicture("app", t.Program).WithPill(Count(t.Connections, "connection", "connections"), Status.Info);
             return free ? Pickable(line) : line;
         })]);
         if (online.Items.Count == 0) online.Items.Add(new Item("Nothing is online", "No app has a connection open right now."));
 
-        blocked.With([.. stopped.Select(object (b) => Pickable(new Item(b.Name[Network.BlockPrefix.Length..], b.Program, Status.Info, new Press("Let it online", async () => { Report(await Fixes.UnblockAppAsync(b.Name)); await AgainAsync(); })) { Of = (b.Name, b.Program, "unblock"), Change = "Can go online" }.WithPicture("app", b.Program).WithPill("Blocked", Status.Info)))]);
+        blocked.With([.. stopped.Select(object (b) => Pickable(new Item(b.Name[Network.BlockPrefix.Length..], b.Program, Status.Info, new Press("Let it online", async () => { Report(await Fixes.UnblockAppAsync(b.Name)); await AgainAsync(); })) { Of = (b.Name, b.Program, "unblock"), Change = "Can go online" }.WithPicture("app", b.Program).WithPill(idle is null ? "Blocked" : "May be online", idle is null ? Status.Info : Status.Attention)))]);
         if (blocked.Items.Count == 0) blocked.Items.Add(new Item("Nothing is blocked", "Handy for apps that phone home, or an old game with online ads."));
         visitors.Open = allowed.Count is > 0 and <= 8 || allowed.Any(v => v.Odd);
         visitors.With([.. allowed.Select(object (v) => { var line = new Item(Trust.NameOf(v.Program), v.Odd ? File.Exists(v.Program) ? $"{v.Program}\nIt runs from a temporary or Downloads folder, which is unusual." : $"{v.Program}\nThe app is gone, so this rule isn't needed any more." : v.Program, v is { Odd: true, On: true } ? Status.Attention : Status.Info,

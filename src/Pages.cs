@@ -638,7 +638,7 @@ public class StoragePage : Page
     void Timer()
     {
         var s = Store.Settings;
-        var next = s.CleanEvery is null ? null : Schedule.Next();
+        var next = s.CleanEvery is null ? null : Schedule.Next(Schedule.Cleaning);
         var on = s.CleanEvery is not null && next is not null;
         var spots = Schedule.Allowed.Where(x => x.Id == "temp" || Checks.Try(x.Folders) is { Count: > 0 });
         timer.With([new Item("Scheduled cleaning", on ? $"Next: {next:f}, or when your PC is next on.{(s.LastClean is { } last ? $" Last: {last}." : "")}" : s.CleanEvery is null ? "Off. Turn it on and Windows starts Ironkeep for a moment to clear what you choose below." : "Windows doesn't have the schedule any more. Turn it on again.")
@@ -1162,10 +1162,11 @@ public class UpdatesPage : Page
 public class PasswordsPage() : Page("Passwords", "M3,7 a4,4 0 1 0 8,0 a4,4 0 1 0 -8,0 M9.9,9.9 L17,17 M14,14 L16.4,11.6", "Your passwords live in KeePassXC, a free, open-source vault. Ironkeep never sees what's inside.")
 {
     readonly Group maker = new("Make a password", "Made on this PC with secure random numbers, and never saved."), vault = new("Your vault"), move = new("Move your passwords in", "Pick where they are now.") { Folds = true, Open = Store.Settings.VaultPath is null }, breach = new("Has a password leaked?", "Checks it against billions of leaked passwords. Only the first 5 characters of its scrambled fingerprint are sent, never the password."),
+        mail = new("Has your email address leaked?", "Looks it up in known breaches with XposedOrNot, a free service. This one needs your whole address, so it's sent when you press Check. The service says it doesn't keep it, and neither does Ironkeep."),
         keys = new("API keys for your scripts", "Save the key as the password of an entry called Groq, then paste this in PowerShell. It asks for your vault password, so no key sits in a file.");
     protected override Task LoadAsync()
     {
-        foreach (var g in new[] { vault, maker, move, breach, keys }) Groups.Add(g);
+        foreach (var g in new[] { vault, maker, move, breach, mail, keys }) Groups.Add(g);
         maker.With(new Generator());
         move.With([.. Imports.All.Select(s => new Item(s.Name, null, Status.Info, new Press("Show me how", () => MoveAsync(s))))]);
         Field field = null!;
@@ -1180,7 +1181,29 @@ public class PasswordsPage() : Page("Passwords", "M3,7 a4,4 0 1 0 8,0 a4,4 0 1 0
                 : new Item("Not in any known leak", "That doesn't make it strong. Long and never reused is what counts.", Status.Good));
         }), secret: true);
         breach.With(field);
+        ShowLeaks(null);
         return AgainAsync();
+    }
+
+    /// <summary>The place to type an address, and what the last one turned up. Null means nothing was checked yet.</summary>
+    void ShowLeaks(List<Breach>? found)
+    {
+        Field address = null!;
+        address = new("Email address", "", new Press("Check", async () =>
+        {
+            var typed = address.Text.Trim();
+            if (typed.Length == 0) { Host.Notify("Type an email address first"); return; }
+            ShowLeaks(await Advisor.BreachesAsync(typed, default));
+        }));
+        mail.With([address,
+            .. found switch
+            {
+                null => Array.Empty<Item>(),
+                [] => [new Item("Not in any breach this service knows", "It can't see every leak, so keep using a different password for every site.", Status.Good)],
+                _ => [new Item($"Found in {Count(found.Count, "breach", "breaches")}", "Change your password on these sites and anywhere else you used it. Then turn on two-step sign-in, starting with your email account.", found.Any(b => b.Passwords) ? Status.Problem : Status.Attention),
+                    .. found.Take(60).Select(b => new Item(b.Year is { } y ? $"{b.Name} ({y})" : b.Name, b.Leaked.Count > 0 ? $"Leaked: {string.Join(", ", b.Leaked)}." : "It doesn't say what was in this one.", b.Passwords ? Status.Problem : Status.Attention))]
+            },
+            new Item("Hear about the next one", "Have I Been Pwned emails you when your address shows up in a new breach. It's free, and you sign up on its own page.", Status.Info, new Press("Sign up", () => Host.Open("https://haveibeenpwned.com/NotifyMe")), new Press("About XposedOrNot", () => Host.Open(MainPages.BreachSource)))]);
     }
 
     protected override Task AgainAsync()
@@ -1301,6 +1324,7 @@ public class BackupPage() : Page("Backup", "M3,6 L10,2.5 L17,6 L10,9.5 Z M3,10 L
         state.With(new Item(days is null ? "Ready for the first backup" : days <= 0 ? "Backed up today" : days == 1 ? "Backed up yesterday" : $"Last backup was {days} days ago",
                 $"Goes to {s.BackupTo}", days is null or > 7 ? Status.Attention : Status.Good, new Press("Back up now", RunAsync, true)),
             new Item("Test the backup", s.LastRestoreTest is { } t ? $"Last passed on {t:d}. A backup you've never tested isn't a backup." : "Pulls a few files back out to prove it works.", s.LastRestoreTest is null ? Status.Attention : Status.Good, new Press("Test now", TestAsync)),
+            new Item("Remind me", "Windows starts Ironkeep for a moment on Sundays at noon. If your last backup is about a week old, you get a small note.").WithSwitch(s.RemindBackup && await Task.Run(() => Schedule.Next(Schedule.Reminder)) is not null, async want => { var o = await Task.Run(() => Schedule.Remind(want)); Report(o); return o.Worked ? want : s.RemindBackup; }),
             new Item("Recovery key", "Without it, nobody can open the backup, including you.", Status.Info, new Press("Show key", ShowKeyAsync), new Press("Use another place", MoveAsync)));
         past.With().Offer(new Press("Show saved versions", VersionsAsync));
         past.Detail = null;
@@ -1675,8 +1699,8 @@ public class SettingsPage(Func<Sidebar> sidebar, Action applyTheme, Action showT
         sidebar().Moved += Arrange;
         debug.With(new Item("Debug report", "Copies your results, versions and recent log, ready to paste.", Status.Info, new Press("Copy report", async () => { Host.Notify("Putting the report together"); Host.Copy(await Task.Run(DebugReport.Build)); Host.Notify("Debug report copied"); }, true)),
             new Item("Log files", "One a day, kept for a week.", Status.Info, new Press("Open folder", () => { Directory.CreateDirectory(Log.Folder); Host.ShowFile(Log.Folder); })));
-        about.With(new Item($"BosaTek Ironkeep {DebugReport.Version}", "No ads and nothing to buy. Nothing runs in the background unless you turn on scheduled cleaning or background watching. Goes online only when you ask the AI, check a password, or look for and install apps. Never runs as admin.").WithPicture("keep"),
-            new Item("Thanks to", "KeePassXC, restic and WireGuard, which do the heavy lifting. The word list for passwords is the EFF's (CC BY 3.0)."));
+        about.With(new Item($"BosaTek Ironkeep {DebugReport.Version}", "No ads and nothing to buy. Nothing runs in the background unless you turn on scheduled cleaning, backup reminders or background watching. Goes online only when you ask the AI, check a password or email address, or look for and install apps. Never runs as admin.").WithPicture("keep"),
+            new Item("Thanks to", "KeePassXC, restic and WireGuard, which do the heavy lifting. Email breaches come from XposedOrNot. The word list for passwords is the EFF's (CC BY 3.0)."));
         return AgainAsync();
     }
 

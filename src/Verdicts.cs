@@ -126,6 +126,14 @@ public static class Verdicts
         return Report.From(profiles.All(p => p.On) ? "On for every type of network" : $"{other?.Name} is on", found);
     }
 
+    /// <summary>
+    /// Why blocks in Windows' firewall may do nothing right now, or null when they work. Windows can still call its own
+    /// firewall "on" after another one has taken over the rules, so the other one being on is what counts.
+    /// </summary>
+    public static string? Idle(IReadOnlyList<FirewallProfile> profiles, IReadOnlyList<SecurityProduct> others) =>
+        others.FirstOrDefault(p => p is { On: true, IsDefender: false }) is { } other ? $"{other.Name} is this PC's firewall, and Ironkeep can only change Windows' own. Block apps in {other.Name} instead."
+        : profiles.Any(p => p.InUse && !p.On) ? "Windows' firewall is off on this network, so blocked apps can still go online. Turn it on first." : null;
+
     public static Report Privacy(IEnumerable<PrivacySetting> settings)
     {
         var found = settings.Select(s => s.Sharing switch

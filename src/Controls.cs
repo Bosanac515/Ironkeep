@@ -268,7 +268,7 @@ public class Nudge : Window
         later.Click += (_, _) => Close();
 
         var words = new StackPanel { Margin = new(14, 0, 0, 0) };
-        words.Children.Add(Words(a.Look == Status.Problem ? "Threat found" : a.Kind switch { "app" => "Check this new app", "startup" => "Something new starts with Windows", _ => "Check this before you open it" }, "Ink", 15, FontWeights.SemiBold));
+        words.Children.Add(Words(a.Look == Status.Problem ? "Threat found" : a.Kind switch { "app" => "Check this new app", "startup" => "Something new starts with Windows", "backup" => "Time for a backup", _ => "Check this before you open it" }, "Ink", 15, FontWeights.SemiBold));
         words.Children.Add(Words(a.Name, "Ink", 13, FontWeights.Normal));
         words.Children.Add(Words(a.Why, "Soft", 13, FontWeights.Normal));
         words.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { open, later } });
@@ -277,7 +277,7 @@ public class Nudge : Window
         Content = new DockPanel { Margin = new(16), Children = { art, words } };
 
         SizeChanged += (_, _) => (Left, Top) = (SystemParameters.WorkArea.Right - ActualWidth - 16, SystemParameters.WorkArea.Bottom - ActualHeight - 16);
-        if (a.Look == Status.Problem) return; // a threat waits for you
+        if (a.Look == Status.Problem || a.Kind == "backup") return; // these wait for you
         var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
         timer.Tick += (_, _) => { if (IsMouseOver) return; timer.Stop(); Close(); };
         Loaded += (_, _) => timer.Start();

@@ -43,6 +43,7 @@ public class Settings
     public string? CleanEvery { get; set; }                   // Daily, Weekly or Monthly. Null means scheduled cleaning is off
     public List<string> CleanSpots { get; set; } = [];        // what it clears. Empty means the usual ones
     public string? LastClean { get; set; }
+    public bool RemindBackup { get; set; }                    // a note each week when the last backup is old
     public bool WatchAlways { get; set; }                     // keep checking new files after the window closes
 }
 

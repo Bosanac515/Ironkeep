@@ -42,7 +42,7 @@ winget install -e --id Microsoft.DotNet.SDK.10
 2. Take that folder to the other PC on a USB stick, and copy it to the desktop.
 3. Double-click **Install Ironkeep** in it. It gets Microsoft's .NET Desktop Runtime if it's missing, puts Ironkeep in Program Files and adds it to the Start menu. Windows asks for your permission.
 
-Run it again with a newer copy to update. To remove Ironkeep, turn off background watching and scheduled cleaning, close it, and delete `C:\Program Files\BosaTek Ironkeep`.
+Run it again with a newer copy to update. To remove Ironkeep, turn off background watching, scheduled cleaning and backup reminders, close it, and delete `C:\Program Files\BosaTek Ironkeep`.
 
 Ironkeep is made for Windows 11. It also opens on Windows 10, but that's barely tested, and some settings there don't exist or have other names. On an old PC with a spinning hard drive, looking through files takes longer, because Ironkeep reads one at a time there.
 
@@ -51,13 +51,13 @@ Ironkeep is made for Windows 11. It also opens on Windows 10, but that's barely 
 | Page | What it does |
 |---|---|
 | Health | Your PC's protection as a castle tower, with a score out of 100. A button under the tower goes through every recommendation one by one. Press "I'm fine with this" and something stops counting against you. |
-| Security | Every antivirus Windows knows about, quick, full, folder and offline scans, threats and how to remove them, stronger Defender options, and blocking unfamiliar apps with exceptions |
+| Security | Every antivirus Windows knows about, quick, full, folder and offline scans, threats and how to remove them, stronger Defender options, a daily scan that catches up when your PC was off, and blocking unfamiliar apps with exceptions |
 | Arrivals | Checks every new download, app and startup entry. Keeps a history, and can lock a file away, delete it or put it back. |
-| Firewall | Firewall for each kind of network, which apps are online now, block an app from the internet, see which apps accept connections |
+| Firewall | Firewall for each kind of network, which apps are online now, block an app from the internet, see which apps accept connections. If another firewall such as Norton's is in charge, it says so, because blocks only work in the one that is. |
 | Privacy | 13 switches for what Windows shares and the ads it shows, and which apps used your camera and microphone |
-| Passwords | Opens KeePassXC after an antivirus check, makes passwords, guided import, leaked-password check |
+| Passwords | Opens KeePassXC after an antivirus check, makes passwords, guided import, leaked-password check, and which known breaches your email address is in |
 | VPN | Step-by-step WireGuard setup, and checks VPN files for danger before you use them |
-| Backup | Step-by-step setup, encrypted backups with restic to a drive you plug in or to Keybase, test restores, restore |
+| Backup | Step-by-step setup, encrypted backups with restic to a drive you plug in or to Keybase, test restores, restore, and a reminder when a backup is overdue |
 | Storage | Every drive in one file browser, as a list or blocks, with filters and sorting. Ways to save space, duplicates side by side, photos that look alike, bulk recycle and move, cleanup for every browser, scheduled cleaning, drive care, names of recently deleted files, file recovery, shredder |
 | Startup | Every startup app with its logo, what it is, who signed it, and a warning if it looks odd |
 | Performance | Live graphs, what's in this PC (make, model and parts), what's slowing the PC down and one button to fix it, what each app uses, end or slow down apps, before and after |
@@ -83,8 +83,8 @@ Antivirus counts for 25 points, firewall and updates 15 each, backup 12, passwor
 - Nothing changes until you press a button, and you see the list first.
 - Your own files go to the Recycle Bin. Only caches, crash reports, the Recycle Bin itself, and a shredded file, new download or password export you confirm are deleted for good.
 - Ironkeep's own code never runs as admin. Admin changes use Microsoft's own signed tools, after the Windows prompt.
-- It goes online only when you ask the AI, check a password, look for and install apps, or open a page about a threat, file or add-on. If you back up to Keybase, Keybase uploads the backup.
-- No ads. Nothing runs in the background unless you turn on scheduled cleaning or background watching. Both are off at first.
+- It goes online only when you ask the AI, check a password or email address, look for and install apps, or open a page about a threat, file or add-on. A password is never sent, only the start of its fingerprint. An email address is sent whole, to XposedOrNot. If you back up to Keybase, Keybase uploads the backup.
+- No ads. Nothing runs in the background unless you turn on scheduled cleaning, backup reminders or background watching. All are off at first.
 - The AI can't change anything. Suggestions come from a fixed list, and you press the button. You see what's sent before a conversation starts. File names, serial numbers and keys are never sent.
 - Keys are encrypted by Windows for your account. Names, folders and keys are removed from logs.
 - No third-party code packages.
