@@ -98,6 +98,8 @@ Is("sizes", "0 KB 1 KB 1.9 MB 512 MB 1.5 GB 40 GB 1.8 TB", $"{Verdicts.Size(0)} 
 
 // Everything below may touch files, so give it a room of its own.
 var room = Directory.CreateTempSubdirectory("ironkeep-tests-").FullName;
+// Windows keeps temp inside AppData, which Ironkeep won't remove from. Files it has to act on go in your own folder.
+var outside = Directory.CreateDirectory(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Path.GetFileName(room))).FullName;
 Store.Folder = Path.Combine(room, "store");
 Log.Folder = Path.Combine(room, "logs");
 async Task<string> Says(Func<Task> run) { try { await run(); return "no error"; } catch (Exception e) { return e.Message; } }
@@ -168,7 +170,7 @@ foreach (var sizes in new double[][] { [6, 6, 4, 3, 2, 2, 1], [1], [1e12, 1, 1],
 Is("nothing to draw", 0, Disk.Bricks([], 600, 300).Count + Disk.Bricks([1], 0, 300).Count + Disk.Bricks([0, 0], 5, 5).Count);
 
 // Scanning, duplicates and temp files
-var files = Directory.CreateDirectory(Path.Combine(room, "files")).FullName;
+var files = Directory.CreateDirectory(Path.Combine(outside, "files")).FullName;
 string Make(string name, byte[] data, int daysOld = 0) { var p = Path.Combine(files, name); Directory.CreateDirectory(Path.GetDirectoryName(p)!); File.WriteAllBytes(p, data); File.SetLastWriteTimeUtc(p, DateTime.UtcNow.AddDays(-daysOld)); return p; }
 byte[] Data(int size, byte seed, int differAt = -1) { var d = new byte[size]; Array.Fill(d, seed); if (differAt >= 0) d[differAt] ^= 1; return d; }
 var original = Make("a/one.bin", Data(2 << 20, 1), 5);
@@ -186,7 +188,7 @@ Disk.Spins = spins;
 var shares = new List<double>();
 var twins = Disk.Duplicates(scan.Files.Select(f => f), new Shares(shares.Add), default);
 Is("the bar only goes forward, and never past the end", true, shares.Count > 0 && shares.Order().SequenceEqual(shares) && shares[^1] is > 0 and <= 1);
-Is("same size isn't enough to be a duplicate", 2, Disk.IsProtected(files) ? 2 : twins.Single().Count);
+Is("same size isn't enough to be a duplicate", 2, twins.Single().Count);
 Is("fingerprint of a missing file", null, Disk.Fingerprint(Path.Combine(files, "gone"), 99, default));
 {
     // Many folders at once has to add up to exactly what one at a time does.
@@ -555,8 +557,8 @@ Is("tick all hides again", false, tickAll.Shown);
     Is("clearing them again changes nothing", (80L, 1), (top.Size, map.Files.Count));
 }
 Is("every spot has its own name", Cleanup.All.Length, Cleanup.All.Select(c => c.Id).Distinct().Count());
-var doomed = Path.Combine(room, "shred me.txt"); File.WriteAllText(doomed, new string('x', 3_000_000));
-if (!Disk.IsProtected(doomed)) Is("shredding", (true, false), ((await Cleanup.ShredAsync(doomed, null, default)).Worked, File.Exists(doomed)));
+var doomed = Path.Combine(outside, "shred me.txt"); File.WriteAllText(doomed, new string('x', 3_000_000));
+Is("shredding", (true, false), ((await Cleanup.ShredAsync(doomed, null, default)).Worked, File.Exists(doomed)));
 Is("shredding nothing", "It's already gone.", (await Cleanup.ShredAsync(doomed, null, default)).Say);
 Is("a shredded name isn't written down", false, Store.Changes.Any(c => c.Title.Contains("shred me")));
 
@@ -1136,6 +1138,7 @@ if (OperatingSystem.IsWindows())
         id => id switch { 0x0005000000000005UL => @"D:\Photos", 0x0007000000000007UL => @"C:\Users\me\AppData\Local\App", _ => null });
     Is("newest first, once each, nothing from apps", "lost.docx= holiday.jpg=D:\\Photos", string.Join(' ', gone.Select(g => $"{g.Name}={g.Folder}")));
     Is("how far back it goes", (12, 9), (since!.Value.Month, since.Value.Day));
+    Is("a file deleted straight from a drive is listed", "holiday.jpg", string.Join(',', Deleted.Read([Gone("holiday.jpg", "12/20/2026 14:30:00")], _ => Path.GetPathRoot(Environment.SystemDirectory)).Files.Select(f => f.Name)));
     if (OperatingSystem.IsWindows())
     {
         // The pipe itself, with a stand-in for the admin window.
@@ -1163,7 +1166,7 @@ if (OperatingSystem.IsWindows())
     }
 }
 
-try { Directory.Delete(room, true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+foreach (var used in new[] { room, outside }) try { Directory.Delete(used, true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
 Console.WriteLine(failed == 0 ? "All checks passed." : $"{failed} failed.");
 return failed == 0 ? 0 : 1;
 

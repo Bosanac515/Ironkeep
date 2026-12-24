@@ -200,7 +200,7 @@ public static partial class Disk
                         var print = Fingerprint(f.Path, long.MaxValue, stop);
                         Interlocked.Add(ref bytes, f.Size);
                         read += f.Size;
-                        progress?.Report((Interlocked.Increment(ref done), (double)Interlocked.Add(ref passed, f.Size) / all));
+                        lock (clock) progress?.Report((Interlocked.Increment(ref done), (double)Interlocked.Add(ref passed, f.Size) / all)); // together, so the bar never steps back
                         return print;
                     }).Where(g => g.Key is not null && g.Skip(1).Any()))
                     // Two names can lead to one file on the drive. Removing one of those frees nothing, so it isn't a copy.

@@ -60,7 +60,7 @@ public static class Deleted
             if (since is null || when < since) since = when;
             if (isFolder || name.StartsWith('~') || name.StartsWith('$') || noise.Contains(Path.GetExtension(name))) continue;
             if (!folders.TryGetValue(id, out var folder)) folders[id] = folder = id == 0 ? null : folderOf(id);
-            if (folder is not null && (Disk.IsProtected(Path.Combine(folder, name)) || folder.Split('\\').Any(p => p.StartsWith('.') || p is "node_modules" or "AppData"))) continue;
+            if (folder is not null && (folder != Path.GetPathRoot(folder) && Disk.IsProtected(Path.Combine(folder, name)) || folder.Split('\\').Any(p => p.StartsWith('.') || p is "node_modules" or "AppData"))) continue;
             if (folder is not null && File.Exists(Path.Combine(folder, name))) continue; // deleted and written again, the way many apps save
             found.Add(new(name, folder, when));
         }
