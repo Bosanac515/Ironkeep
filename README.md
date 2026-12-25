@@ -42,7 +42,7 @@ winget install -e --id Microsoft.DotNet.SDK.10
 2. Take that folder to the other PC on a USB stick, and copy it to the desktop.
 3. Double-click **Install Ironkeep** in it. It gets Microsoft's .NET Desktop Runtime if it's missing, puts Ironkeep in Program Files and adds it to the Start menu. Windows asks for your permission.
 
-Run it again with a newer copy to update. To remove Ironkeep, turn off background watching, scheduled cleaning and backup reminders, close it, and delete `C:\Program Files\BosaTek Ironkeep`.
+Run it again with a newer copy to update. To remove Ironkeep, turn off background watching, scheduled cleaning, automatic backups and backup reminders, close it, and delete `C:\Program Files\BosaTek Ironkeep`.
 
 Ironkeep is made for Windows 11. It also opens on Windows 10, but that's barely tested, and some settings there don't exist or have other names. On an old PC with a spinning hard drive, looking through files takes longer, because Ironkeep reads one at a time there.
 
@@ -57,7 +57,7 @@ Ironkeep is made for Windows 11. It also opens on Windows 10, but that's barely 
 | Privacy | 13 switches for what Windows shares and the ads it shows, and which apps used your camera and microphone |
 | Passwords | Opens KeePassXC after an antivirus check, makes passwords, guided import, leaked-password check, and which known breaches your email address is in |
 | VPN | Step-by-step WireGuard setup, and checks VPN files for danger before you use them |
-| Backup | Step-by-step setup, encrypted backups with restic to a drive you plug in or to Keybase, test restores, restore, and a reminder when a backup is overdue |
+| Backup | Step-by-step setup, encrypted backups with restic to a drive you plug in or to Keybase, test restores, restore, a reminder when a backup is overdue, and backups that run by themselves if you turn them on |
 | Storage | Every drive in one file browser, as a list or blocks, with filters and sorting. Ways to save space, duplicates side by side, photos that look alike, bulk recycle and move, cleanup for every browser, scheduled cleaning, drive care, names of recently deleted files, file recovery, shredder |
 | Startup | Every startup app with its logo, what it is, who signed it, and a warning if it looks odd |
 | Performance | Live graphs, what's in this PC (make, model and parts), what's slowing the PC down and one button to fix it, what each app uses, end or slow down apps, before and after |
@@ -84,7 +84,7 @@ Antivirus counts for 25 points, firewall and updates 15 each, backup 12, passwor
 - Your own files go to the Recycle Bin. Only caches, crash reports, the Recycle Bin itself, and a shredded file, new download or password export you confirm are deleted for good.
 - Ironkeep's own code never runs as admin. Admin changes use Microsoft's own signed tools, after the Windows prompt.
 - It goes online only when you ask the AI, check a password or email address, look for and install apps, check for a new version, or open a page about a threat, file or add-on. A password is never sent, only the start of its fingerprint. An email address is sent whole, to XposedOrNot. If you back up to Keybase, Keybase uploads the backup.
-- No ads. Nothing runs in the background unless you turn on scheduled cleaning, backup reminders or background watching. All are off at first.
+- No ads. Nothing runs in the background unless you turn on scheduled cleaning, automatic backups, backup reminders or background watching. All are off at first. While Ironkeep is open, it reads its other pages ahead so they open at once. That only looks at this PC.
 - The AI can't change anything. Suggestions come from a fixed list, and you press the button. You see what's sent before a conversation starts. File names, serial numbers and keys are never sent.
 - Keys are encrypted by Windows for your account. Names, folders and keys are removed from logs.
 - No third-party code packages.
@@ -164,12 +164,12 @@ Settings, **Copy report**, then paste it into a new issue on GitHub. Names, fold
 dotnet run --project tests    # more than 300 checks, never touches your real settings
 ```
 
-GitHub runs the same checks on Windows after every change (`.github/workflows/test.yml`). On a machine that's thrown away afterwards, it also opens every page, really changes Defender, firewall and schedule settings (`tests/Real.cs`), and starts, copies and installs Ironkeep like someone new would (`tests/newuser.ps1`). Those two refuse to run anywhere else.
+GitHub runs the same checks on Windows after every change (`.github/workflows/test.yml`). On a machine that's thrown away afterwards, it also opens every page, really changes Defender, firewall and schedule settings (`tests/Real.cs`), starts, copies and installs Ironkeep like someone new would (`tests/newuser.ps1`), and clicks through every page to catch a window that freezes (`tests/clicks.ps1`). Those refuse to run anywhere else.
 
 - `Checks.cs` asks Windows. `Verdicts.cs` decides what the answers mean.
 - `Fixes.cs` makes every change and its undo. `Admin` in `Tools.cs` is the full list of admin actions.
 - `Score.cs` works out the score. `Protect.cs` reads Defender, the firewall, connections, WSL and drivers.
-- `Guard.cs` checks new files. `Schedule.cs` cleans on a timer. `AddOns.cs` is the list of add-ons. `Leftovers.cs` finds what removed apps left.
+- `Guard.cs` checks new files. `Schedule.cs` starts cleaning, backups and reminders on a timer. `Backup.cs` runs restic. `AddOns.cs` is the list of add-ons. `Leftovers.cs` finds what removed apps left.
 - `Savings.cs` finds space to save. `Explorer.cs` is the file browser. `Meter.cs` reads the live numbers and decides what slows a PC down. `Installed.cs` and `Games.cs` find apps, Store apps and games. `Deleted.cs` reads Windows' log of deleted names. `Walk.cs` is the walkthrough on Health.
 - `Trust.cs` knows apps by name and checks signatures. `Icons.cs` holds the pixel drawings.
 - `Pages.cs` and `MorePages.cs` describe the pages. `Theme.xaml` and `MainWindow.xaml` draw them.

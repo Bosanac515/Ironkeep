@@ -30,6 +30,8 @@ jobs:
       - run: ./tests/newuser.ps1
       - if: always()
         run: ./tests/clicks.ps1
+        env:
+          MAX_FREEZE: 1500 # a slow shared machine, so this only catches real freezes
       - if: always()
         run: |
           winget install -e --id restic.restic --source winget --accept-source-agreements --accept-package-agreements

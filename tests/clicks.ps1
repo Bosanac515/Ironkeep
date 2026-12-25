@@ -8,13 +8,10 @@ using System; using System.Diagnostics; using System.Runtime.InteropServices; us
 public static class Window {
     [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr w, uint m, IntPtr a, IntPtr b, uint how, uint wait, out IntPtr r);
     // Asks the window "are you there?" over and over. A window that's busy drawing or waiting answers late.
-    public static string Tool; public static int Pid; public static string Caught = "";
-    static void Look() { var p = Process.Start(new ProcessStartInfo(Tool, "report -p " + Pid) { RedirectStandardOutput = true, UseShellExecute = false }); Caught += p.StandardOutput.ReadToEnd(); }
     public static int[] Watch(IntPtr window, int forMs) {
         var all = Stopwatch.StartNew(); long worst = 0, stuck = 0;
         while (all.ElapsedMilliseconds < forMs) {
             var one = Stopwatch.StartNew(); IntPtr r;
-            if (Tool != null && SendMessageTimeout(window, 0, IntPtr.Zero, IntPtr.Zero, 0, 700, out r) == IntPtr.Zero && Caught.Length < 60000) Look();
             SendMessageTimeout(window, 0, IntPtr.Zero, IntPtr.Zero, 0, 30000, out r);
             var took = one.ElapsedMilliseconds; if (took > worst) worst = took; if (took > 50) stuck += took;
             Thread.Sleep(4);
@@ -36,8 +33,6 @@ $button = New-Object System.Windows.Automation.PropertyCondition ([System.Window
 $nav = @{}; foreach ($b in $ui.FindAll('Descendants', $button)) { $n = ($b.Current.Name -split ',')[0]; if (-not $nav[$n]) { $nav[$n] = $b } }
 $pages = 'Security', 'Arrivals', 'Firewall', 'Privacy', 'Passwords', 'VPN', 'Backup', 'Storage', 'Startup', 'Performance', 'Updates', 'Apps', 'Gaming', 'Advisor', 'Add-ons', 'Developer', 'History', 'Settings', 'Health'
 $slow = 0
-dotnet tool install --tool-path "$env:RUNNER_TEMP\tools" dotnet-stack | Out-Null
-[Window]::Tool = "$env:RUNNER_TEMP\tools\dotnet-stack.exe"; [Window]::Pid = $app.Id
 foreach ($round in 1, 2) {
     foreach ($p in $pages) {
         $nav[$p].GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
@@ -47,8 +42,9 @@ foreach ($round in 1, 2) {
     }
 }
 Start-Sleep 20
-Write-Host '--- stacks'; Write-Host ([Window]::Caught); Write-Host '--- log'
+Write-Host '--- log'
 Get-Content "$data\logs\*.log" | Where-Object { $_ -match '\[page\]|\[crash\]|\[window\]|Exception' }
+$app.Refresh(); Write-Host ("memory with every page open: {0:N0} MB" -f ($app.PrivateMemorySize64 / 1MB))
 Stop-Process $app -Force
 if ($env:MAX_FREEZE -and $slow -gt [int]$env:MAX_FREEZE) { Write-Host "Clicks: the window froze for $slow ms."; exit 1 }
 Write-Host "Clicks: longest freeze $slow ms."

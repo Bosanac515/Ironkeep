@@ -6,6 +6,11 @@
 - Every change can be undone where Windows allows it, and nothing is removed without approval.
 - The window never freezes: slow work runs in the background and can be stopped. (idea from Arke)
 
+## Built, version 1.0 beta 8
+1. Quick clicking: pages are read ahead once Health is done, stay drawn, and are only read again when something may have changed
+2. Windows Update is asked once instead of once per page
+3. Backups that run by themselves, daily or weekly. Off until you turn them on, never delete an old version, and say so when none has worked for about a week
+
 ## Built, version 1.0 beta 7
 1. Start Ironkeep offers to install .NET when it's missing. Before, its window closed without a word
 2. If the build tool itself crashes, it says why instead of blaming the antivirus
@@ -107,7 +112,7 @@ There is no admin helper. Admin changes run Microsoft's signed tools instead, wh
 ## Later
 - Signed installer (Ironkeep-Setup.exe) with its own uninstaller, then a winget listing
 - Code signing before a download for everyone
-- Scheduled backups that run by themselves
+- Thinning out old backup versions, with a list of what goes first
 - Watching an email address for new breaches (Have I Been Pwned's free alerts do that for now)
 - Arke as an optional install after a security check. It's AGPL-3.0, so borrow ideas only, not code.
 - A second backup place that runs at the same time
