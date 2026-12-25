@@ -950,7 +950,8 @@ Is("WSL that can shrink its own disks", (true, true, false, false, false), (Linu
 }
 // Virtual machines
 {
-    var place = Directory.CreateDirectory(Path.Combine(room, "vms")).FullName;
+    // Not in Temp: Ironkeep never touches anything inside AppData.
+    var place = Directory.CreateDirectory(Path.Combine(outside, "vms")).FullName;
     var (roaming, docs, user) = (Path.Combine(place, "roaming"), Path.Combine(place, "docs"), Path.Combine(place, "home"));
     string Lay(string path, string text) { Directory.CreateDirectory(Path.GetDirectoryName(path)!); File.WriteAllText(path, text); return path; }
     var kaliFile = Lay(Path.Combine(place, "Kali (old)", "kali.vmx"), "displayName = \"Old Kali\"\nscsi0:0.fileName = \"kali.vmdk\"\n");
@@ -979,7 +980,7 @@ Is("WSL that can shrink its own disks", (true, true, false, false, false), (Linu
     File.Delete(link);
     var loose = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "ironkeep-test.vmx");
     File.WriteAllText(loose, "");
-    Is("never your whole Documents folder", true, Vms.WhyNot(new("Loose", "VMware", loose, 0, null), [])?.Contains("Delete it in VMware instead"));
+    Is("never your whole Documents folder", true, Vms.WhyNot(new("Loose", "VMware", loose, 0, null), [])?.Contains("Delete the machine in VMware instead"));
     File.Delete(loose);
 
     var (oldHost, oldBox, oldRun, oldLinux) = (Observable.Host, Vms.BoxAsync, Linux.RunAsync, Linux.List);

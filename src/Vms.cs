@@ -91,7 +91,7 @@ public static class Vms
     public static string? WhyNot(Vm m, IEnumerable<Vm> others)
     {
         if (!File.Exists(m.File)) return "Its files moved or were deleted since this list was made.";
-        if (Disk.WhyKeep(m.Folder, true) is not null) return $"Its files sit straight in {m.Folder}, next to things that aren't part of it. Delete it in {m.Maker} instead.";
+        if (Disk.WhyKeep(m.Folder, true) is { } keep) return $"Ironkeep leaves {m.Folder} alone. {keep.Split(". ")[0]}. Delete the machine in {m.Maker} instead.";
         var inside = Disk.Scan(m.Folder, null, default);
         if (inside.Hidden.Count > 0) return "Windows won't let Ironkeep see everything in its folder, so it can't tell what would go.";
         if (inside.Files.Count(f => Describes(f.Name)) != 1) return $"Another virtual machine lives in the same folder. Delete this one in {m.Maker} instead.";

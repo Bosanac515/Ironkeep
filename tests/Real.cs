@@ -89,6 +89,8 @@ static class Real
             await RunAsync(box, "storageattach", "Old Kali", "--storagectl", "SATA", "--port", "0", "--type", "hdd", "--medium", Path.Combine(home, "Old Kali", "Old Kali.vdi"));
             await RunAsync(box, "snapshot", "Old Kali", "take", "clean");
             await RunAsync(box, "clonevm", "Old Kali", "--snapshot", "clean", "--options", "Link", "--name", "Copy", "--basefolder", home, "--register");
+            foreach (var f in Directory.EnumerateFiles(home, "*.vbox", SearchOption.AllDirectories).Append(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".VirtualBox", "VirtualBox.xml"))) Console.WriteLine($"=== {f}\n{string.Join('\n', File.ReadLines(f).Where(l => l.Contains("HardDisk") || l.Contains("MediaRegistry") || l.Contains("AttachedDevice") || l.Contains("Image uuid") || l.Contains("MachineEntry") || l.Contains("<Machine")))}");
+            Console.WriteLine($"=== hdds\n{await RunAsync(box, "list", "hdds", "--long")}\n=== end");
             var all = Vms.List();
             Is("both real machines are found", all.Count(m => m.Id is not null) == 2, string.Join(", ", all.Select(m => $"{m.Name} {m.Maker} {Verdicts.Size(m.Size)}")));
             if (all.FirstOrDefault(m => m.Name == "Old Kali") is { } old && all.FirstOrDefault(m => m.Name == "Copy") is { } copy)
