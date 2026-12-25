@@ -6,6 +6,9 @@
 - Every change can be undone where Windows allows it, and nothing is removed without approval.
 - The window never freezes: slow work runs in the background and can be stopped. (idea from Arke)
 
+## Built, version 1.0 beta 10
+1. Second opinion goes straight to the file's report on Hybrid Analysis. Their new search page ignored the old link
+
 ## Built, version 1.0 beta 9
 1. Second opinion opens Hybrid Analysis next to VirusTotal, and works on every download, not only the ones with a warning
 2. Every VMware and VirtualBox machine with its folder and size, and a search of every drive for forgotten ones

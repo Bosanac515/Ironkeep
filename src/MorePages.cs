@@ -201,7 +201,7 @@ public class SecurityPage : Page
 }
 
 /// <summary>Web and app addresses pages may open, besides Windows' own settings.</summary>
-public static class MainPages { public const string ThreatInfo = "https://go.microsoft.com/fwlink/?linkid=142185&threatid=", SecondOpinion = "https://www.virustotal.com/gui/file/", ThirdOpinion = "https://www.hybrid-analysis.com/search?query=", ProtonGuide = "https://protonvpn.com/support/wireguard-configurations", BreachSource = "https://xposedornot.com/", Home = "https://github.com/Bosanac515/Ironkeep"; }
+public static class MainPages { public const string ThreatInfo = "https://go.microsoft.com/fwlink/?linkid=142185&threatid=", SecondOpinion = "https://www.virustotal.com/gui/file/", ThirdOpinion = "https://hybrid-analysis.com/sample/", ProtonGuide = "https://protonvpn.com/support/wireguard-configurations", BreachSource = "https://xposedornot.com/", Home = "https://github.com/Bosanac515/Ironkeep"; }
 
 public class FirewallPage : Page
 {
@@ -1031,7 +1031,7 @@ public class ArrivalsPage : Page
     static async Task LookUpAsync(Arrival a)
     {
         if (await Task.Run(() => Guard.Fingerprint(a)) is not { } print) { await Host.Tell("The file isn't there any more", "It moved or changed since it was checked."); return; }
-        if (!await Host.Confirm("Look it up on two sites?", "This opens both in your browser. They only get the file's fingerprint, never the file or its name.\n\n1.  VirusTotal shows what dozens of antivirus companies say about it.\n2.  Hybrid Analysis shows what it did when somebody ran it on a test PC. It may ask you to prove you're human.\n\nNo match means nobody has checked this file there yet. That's normal for something new or homemade, but it isn't a good sign for a popular app. You can upload a file there yourself, but others may then get to see it, so never upload anything private.", "Open both")) return;
+        if (!await Host.Confirm("Look it up on two sites?", "This opens both in your browser. They only get the file's fingerprint, never the file or its name.\n\n1.  VirusTotal shows what dozens of antivirus companies say about it.\n2.  Hybrid Analysis shows what it did when somebody ran it on a test PC. If it says 404 Page Not Found, it doesn't know the file.\n\nNot known means nobody has checked this file there yet. That's normal for something new or homemade, but it isn't a good sign for a popular app. You can upload a file there yourself, but others may then get to see it, so never upload anything private.", "Open both")) return;
         Host.Open(MainPages.SecondOpinion + print);
         Host.Open(MainPages.ThirdOpinion + print);
     }
