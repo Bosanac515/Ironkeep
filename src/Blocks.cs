@@ -345,14 +345,17 @@ public abstract class Page(string name, string icon, string intro) : Observable
         {
             var mine = Groups.ToList();
             foreach (var g in mine) g.KeepTicks(true);
-            try { await AgainAsync(); }
+            var again = Environment.TickCount64;
+            try { await AgainAsync(); Log.Write("page", $"{name} read again in {Environment.TickCount64 - again} ms"); }
             finally { foreach (var g in mine) g.KeepTicks(false); }
             Recount();
             return;
         }
         opened = true;
         Log.Write("page", $"opened {name}");
+        var start = Environment.TickCount64;
         await new Press(name, LoadAsync).RunAsync();
+        Log.Write("page", $"{name} read in {Environment.TickCount64 - start} ms");
     }
 
     readonly Group fine = new("You're fine with these", "They don't count against your score. Your strict score still counts them.");
