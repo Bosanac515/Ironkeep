@@ -40,6 +40,8 @@ public partial class MainWindow : Window, IHost
         Sidebar = new(Pages);
         Nav.ItemsSource = Sidebar.Groups;
         Sidebar.PropertyChanged += (_, _) => Navigate();
+        health.Checked += () => _ = ReadAheadAsync();
+        Activated += (_, _) => Page.Doubt(); // you may have changed something in another app
         health.Checked += () => { foreach (var r in health.Rows) Sidebar.MarkPage(AreaPage(r.Check.Name), r.Mark); };
         Guide = health.Guide;
         Tour.DataContext = Guide;
@@ -67,15 +69,34 @@ public partial class MainWindow : Window, IHost
 
     public void ApplyTheme() { Palette.Apply(); Palette.ColorTitleBar(this); Palette.Repaint(this); }
 
+    // A page that was drawn once stays drawn while it's hidden, so going back to it takes no time.
+    readonly Dictionary<Page, System.Windows.Controls.ContentControl> drawn = [];
+
     void Navigate()
     {
         var page = Sidebar.Current.Page;
-        if (!ReferenceEquals(Stage.Content, page)) (Stage.Content as Page)?.Leave();
-        Stage.Content = page;
-        // Pages share one frame, and a new page should start at its top.
-        _ = Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => ScrollerIn(Stage)?.ScrollToHome());
-        Stage.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, (Duration)FindResource("Quick")));
+        if (!drawn.TryGetValue(page, out var view)) Stage.Children.Add(drawn[page] = view = new() { Content = page, Focusable = false });
+        foreach (var other in drawn.Values.Where(v => v != view && v.Visibility == Visibility.Visible)) { ((Page)other.Content).Leave(); other.Visibility = Visibility.Collapsed; }
+        view.Visibility = Visibility.Visible;
+        // A page starts at its top, even when you come back to it.
+        _ = Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => ScrollerIn(view)?.ScrollToHome());
+        view.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, (Duration)FindResource("Quick")));
         _ = page.OpenAsync();
+    }
+
+    bool ahead;
+    /// <summary>Once Health is done, reads the other pages one at a time, so they're ready when you click them. It only looks at this PC and never goes online.</summary>
+    async Task ReadAheadAsync()
+    {
+        if (ahead) return;
+        ahead = true;
+        string[] last = ["Updates", "Apps"]; // the slow ones, so the rest doesn't wait for them
+        foreach (var page in Pages.Where(p => !Store.Settings.HiddenPages.Contains(p.Name)).OrderBy(p => Array.IndexOf(last, p.Name)))
+        {
+            await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle); // what you click comes first
+            if (!IsLoaded) return;
+            await page.ReadAheadAsync();
+        }
     }
 
     static System.Windows.Controls.ScrollViewer? ScrollerIn(DependencyObject from)
@@ -251,6 +272,7 @@ public partial class MainWindow : Window, IHost
 
     void Arrived(Arrival? a) => Dispatcher.BeginInvoke(() =>
     {
+        Page.Doubt();
         MarkArrivals();
         if (Sidebar.Current.Page is ArrivalsPage page) page.Show();
         if (a is { Open: true }) Notify($"Take a look at {a.Name} on the Arrivals page");

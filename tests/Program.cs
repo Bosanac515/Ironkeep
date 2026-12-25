@@ -492,7 +492,7 @@ Store.Settings.ClosedGroups.Clear();
     await page.OpenAsync();
     page["Wi-Fi"].Picked = page["Cache"].Picked = page["Ads"].Picked = true;
     page.Meanwhile = () => page["Slow"].Picked = true; // ticked while the page was still reading
-    page.Ads = "Off → On";
+    page.Ads = "Off → On"; Page.Doubt();
     await page.OpenAsync();
     Is("ticks stay when you come back", (true, true, true, false), (page["Wi-Fi"].Picked, page["Cache"].Picked, page["Slow"].Picked, page["Other"].Picked));
     Is("but not when it would do something else by now", false, page["Ads"].Picked);
@@ -666,6 +666,27 @@ Is("daily scan: on only with Defender's daily plan, quick, and catching up", (1,
 await Admin.DefenderOptionsAsync([(daily, true), (pick, true)]);
 Is("daily scan goes in with the other options", true, Last().Contains("Set-MpPreference -ScanScheduleDay Everyday -ScanParameters QuickScan -ScanScheduleTime 12:00:00 -ScanScheduleQuickScanTime 12:00:00 -DisableCatchupQuickScan $false -PUAProtection Enabled"));
 
+// Pages read ahead, and only again when there's a reason
+{
+    var p = new CountPage();
+    await p.ReadAheadAsync(); await p.OpenAsync(); await p.OpenAsync();
+    Is("read ahead once, then opened from memory", 1, p.Reads);
+    Page.Doubt(); await p.OpenAsync();
+    Is("read again after you were in another app", 2, p.Reads);
+    Store.Save(); await p.OpenAsync(); await p.OpenAsync();
+    Is("and after something changed, but only once", 3, p.Reads);
+    p = new() { Slow = new() };
+    var early = p.ReadAheadAsync();
+    var click = p.OpenAsync();
+    Is("clicking while it's being read doesn't read it twice", (1, true), (p.Reads, click.IsCompleted));
+    p.Slow.SetResult(); await early;
+    Observable.Host = new Silent();
+    p = new() { Fails = true };
+    await p.ReadAheadAsync(); // says nothing, you didn't ask for it
+    await p.OpenAsync();
+    Is("what failed ahead of time is tried again when you open it, without doubling the page", (2, 1), (p.Reads, p.Groups.Count));
+}
+
 // Block unfamiliar apps
 var strangers = Defense.Switches.Single(d => d.Id == Defense.Unfamiliar);
 await Admin.DefenderOptionsAsync([(strangers, true)]);
@@ -754,13 +775,32 @@ foreach (var a in Schedule.Allowed.ToList()) Schedule.Choose(a, false);
 Is("nothing chosen stays nothing", 0, Schedule.Allowed.Count(Schedule.Chosen));
 Schedule.Choose(Cleanup.All.Single(a => a.Id == "crashes"), true);
 Is("one chosen", "crashes", string.Join(' ', Schedule.Allowed.Where(Schedule.Chosen).Select(a => a.Id)));
-var note1 = Schedule.Xml("x", "Weekly", new(2026, 12, 23, 9, 0, 0), "", remind: true);
+var note1 = Schedule.Xml("x", "Weekly", new(2026, 12, 23, 9, 0, 0), "", "--remind");
 Is("the reminder also runs on battery, and Windows never closes it", (true, true, true, true), (note1.Contains("--remind"), note1.Contains("<DisallowStartIfOnBatteries>false"), note1.Contains("PT0S"), note1.Contains("LeastPrivilege")));
 Settings Backed(double? daysAgo, bool on = true, string? to = @"E:\b") => new() { RemindBackup = on, BackupTo = to, LastBackup = daysAgo is { } d ? now.AddDays(-d) : null };
 Is("overdue backups", ("Your last backup was 7 days ago", "Your backup is set up, but it hasn't run yet"), (Schedule.Overdue(Backed(6.9), now), Schedule.Overdue(Backed(null), now)));
 Is("no reminder when it's recent, off or not set up", ((string?)null, (string?)null, (string?)null, false), (Schedule.Overdue(Backed(5), now), Schedule.Overdue(Backed(30, on: false), now), Schedule.Overdue(Backed(30, to: null), now), new Settings().RemindBackup));
 Store.Settings.RemindBackup = true;
 Is("reminders off means off", (true, false, (string?)null), (Schedule.Remind(false).Worked, Store.Settings.RemindBackup, tasks[^1]));
+Is("so does a backup, but gently", (true, true, true, true), (Schedule.Xml("x", "Daily", now, "", "--backup") is var note2 && note2.Contains("--backup"), note2.Contains("PT0S"), note2.Contains("<Priority>7"), note2.Contains("LeastPrivilege")));
+Store.Settings.BackupEvery = "Daily";
+Is("backups off means off", (true, (string?)null, (string?)null), (Schedule.BackUp(null).Worked, Store.Settings.BackupEvery, tasks[^1]));
+Is("only daily or weekly backups", true, await Says(() => { Schedule.BackUp("Monthly"); return Task.CompletedTask; }) != "no error");
+{
+    // An automatic backup, up to the point where it would start.
+    var s = Store.Settings;
+    var mine0 = (s.BackupTo, s.BackupFolders, s.LastBackup, s.LastAuto);
+    (s.BackupEvery, s.BackupTo, s.BackupFolders, s.LastBackup, s.LastAuto) = (null, room, [room], now.AddDays(-30), null);
+    Is("nothing runs without your say-so, even if something starts it", ((string?)null, (string?)null), (await AutoBackup.RunAsync(now, false), s.LastAuto));
+    (s.BackupEvery, s.LastBackup) = ("Daily", null);
+    Is("nor before a first backup of your own", ((string?)null, (string?)null), (await AutoBackup.RunAsync(now, false), s.LastAuto));
+    (s.BackupTo, s.LastBackup) = (Path.Combine(room, "unplugged"), now.AddDays(-2));
+    Is("a missing drive is only written down at first", ((string?)null, true), (await AutoBackup.RunAsync(now, false), s.LastAuto?.Contains("Plug in the drive") == true));
+    Is("battery waits", ((string?)null, true), (await AutoBackup.RunAsync(now, true), s.LastAuto?.Contains("on battery") == true));
+    s.LastBackup = now.AddDays(-7);
+    Is("after about a week you hear about it", true, (await AutoBackup.RunAsync(now, true))?.Contains("Plug in the drive"));
+    (s.BackupEvery, s.BackupTo, s.BackupFolders, s.LastBackup, s.LastAuto) = (null, mine0.BackupTo, mine0.BackupFolders, mine0.LastBackup, mine0.LastAuto);
+}
 Is("a made-up schedule is refused", true, await Says(() => { Schedule.Set("Hourly"); return Task.CompletedTask; }) != "no error");
 Store.Settings.CleanEvery = "Weekly";
 var kept1 = Store.Remember(new() { Title = "something you can undo", Kind = "privacy" });
@@ -1257,6 +1297,15 @@ class TickPage() : Page("Ticks", "M0,0", "")
         list.With([.. new[] { ("Wi-Fi", null), ("Cache", $"{++times} GB"), ("Ads", Ads), ("Slow", null), ("Other", (string?)null) }.Select(x => new Item(x.Item1) { Change = x.Item2, OnPick = () => { } })]);
     }
     public Task ApplyAsync() => AgainAsync();
+}
+/// <summary>Counts how often it's read.</summary>
+class CountPage() : Page("Count", "M0,0", "")
+{
+    public int Reads;
+    public TaskCompletionSource? Slow;
+    public bool Fails;
+    protected override Task LoadAsync() { Groups.Add(new("List")); return AgainAsync(); }
+    protected override async Task AgainAsync() { Reads++; if (Slow is { } s) await s.Task; if (Fails) throw new InvalidOperationException("no luck"); }
 }
 class Shares(Action<double> hear) : IProgress<(int Files, double Share)> { public void Report((int Files, double Share) value) { lock (this) hear(value.Share); } }
 class Heard(Action<double> hear) : IProgress<double> { public void Report(double value) => hear(value); }

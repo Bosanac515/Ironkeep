@@ -78,6 +78,7 @@ public class HealthPage : Page
     }
 
     protected override Task LoadAsync() { _ = RunAsync(); return Task.CompletedTask; }
+    protected override TimeSpan Fresh => TimeSpan.Zero; // quick, and it's the page that has to be right
 
     /// <summary>Coming back here picks up what changed on other pages, without starting everything over.</summary>
     protected override async Task AgainAsync()
@@ -86,6 +87,7 @@ public class HealthPage : Page
         // Asking Windows Update takes a while, so only after Ironkeep installed something.
         var updated = Updated;
         Updated = false;
+        if (updated) Checks.AskAgain();
         await Task.WhenAll(Rows.Where(r => r.Check.Name != "Updates" || updated).Select(r => RunOneAsync(r, default)));
         foreach (var r in Rows) r.Refresh();
         ShowHeadline();
@@ -96,6 +98,7 @@ public class HealthPage : Page
     {
         if (running is not null) return;
         using var stop = running = new();
+        Checks.AskAgain();
         Changed(nameof(Running));
         LastChecked = "";
         foreach (var row in Rows) row.Report = null;
@@ -611,10 +614,11 @@ public class StoragePage : Page
         drives.With([.. Drives().Select(d => new DriveBar(d.Name.TrimEnd('\\'), d.TotalSize, d.AvailableFreeSpace))]);
         if (working is null) Ready();
         if (temp.Items.Count == 0) temp.With(new Item("Adding up what can go").Wait());
-        var sizes = await Task.Run(() => Cleanup.All.Where(s => s.Id is "temp" or "bin" || s.Folders().Count > 0).Select(s => (Spot: s, Size: Safe(() => Cleanup.Measure(s, default)))).Where(x => x.Size > 0 || x.Spot.Id is "temp" or "bin").ToList());
+        var sizes = await Task.Run(() => Cleanup.All.Where(s => s.Id is "temp" or "bin" || s.Folders().Count > 0).Select(s => (Spot: s, Size: Safe(() => Cleanup.Measure(s, default)))).Where(x => x.Size > 0 || x.Spot.Id is "temp" or "bin").Select(x => (x.Spot, x.Size, Open: Cleanup.OpenApp(x.Spot) is not null)).ToList());
+        var browsers = await Task.Run(() => Cleanup.Browsers.Where(b => b.Caches().Count > 0 && Cleanup.BrowserExe(b) is not null).DistinctBy(b => b.Program).ToList());
         temp.With([.. sizes.Select(x =>
         {
-            var item = new Item(x.Spot.Name, Cleanup.OpenApp(x.Spot) is null ? x.Spot.Detail : $"{x.Spot.Detail} It's running right now, maybe in the background. Ironkeep can end it first.") { Of = x.Spot, Tags = [x.Spot.Tag], Change = Verdicts.Size(x.Size) }.WithPicture(x.Spot.Drawing).WithPill(x.Size == 0 ? "Empty" : Verdicts.Size(x.Size), x.Size == 0 ? Status.Good : Status.Info);
+            var item = new Item(x.Spot.Name, !x.Open ? x.Spot.Detail : $"{x.Spot.Detail} It's running right now, maybe in the background. Ironkeep can end it first.") { Of = x.Spot, Tags = [x.Spot.Tag], Change = Verdicts.Size(x.Size) }.WithPicture(x.Spot.Drawing).WithPill(x.Size == 0 ? "Empty" : Verdicts.Size(x.Size), x.Size == 0 ? Status.Good : Status.Info);
             return x.Size == 0 ? item : Pickable(item);
         }), new Item("Windows update leftovers", "Update files Windows kept to share with other PCs. Windows asks for permission.", Status.Info, new Press("Clear", async () =>
         {
@@ -624,7 +628,7 @@ public class StoragePage : Page
             if (!await Host.Confirm("Clear old update files?", "Windows' own cleanup tool runs in a black window. Leave it open until it closes by itself.\n\nWindows will ask for your permission next.", "Start")) return;
             switch (await Admin.ClearOldUpdatesAsync()) { case null: await Host.Tell("Nothing changed", "You said no to the Windows prompt."); break; case 0: Store.Remember(new() { Title = "Cleared old Windows update files", Kind = "note" }); Host.Notify("Old update files are cleared"); break; case var code: await Host.Tell("It didn't finish", $"Windows' cleanup tool ended with code {code}. Restart your PC and try again."); break; }
         })).WithPicture("windows"), new Item("Browser history and cookies", "Ironkeep leaves these alone. Clearing cookies signs you out of websites, and cleared history can't come back. Your browser lets you choose exactly what goes, and from when.", Status.Info,
-            [.. Cleanup.Browsers.Where(b => b.Caches().Count > 0 && Cleanup.BrowserExe(b) is not null).DistinctBy(b => b.Program).Select(b => new Press($"Open {b.Name}", () => HistoryAsync(b)))]).WithPicture("globe")]);
+            [.. browsers.Select(b => new Press($"Open {b.Name}", () => HistoryAsync(b)))]).WithPicture("globe")]);
         Recount();
         static long Safe(Func<long> read) { try { return read(); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return 0; } }
     }
@@ -1028,7 +1032,7 @@ public class UpdatesPage : Page
 
     protected override async Task LoadAsync()
     {
-        Top.Add(new("Check again", async () => { await ReadAsync(); Host.Notify("Checked again"); }));
+        Top.Add(new("Check again", async () => { Checks.AskAgain(); await ReadAsync(); Host.Notify("Checked again"); }));
         Top.Add(new("Open Windows Update", () => Host.Open("ms-settings:windowsupdate"), true));
         windows.Offer(new Press("Optional updates in Windows", () => Host.Open("ms-settings:windowsupdate-optionalupdates")));
         apps.Offer(TickAll(apps), new Press("Look for app updates", LookAsync));
@@ -1107,7 +1111,7 @@ public class UpdatesPage : Page
         switch (code)
         {
             case null: await Host.Tell("Nothing changed", "You said no to the Windows prompt."); return;
-            case 0 or 3: HealthPage.Updated = true; Store.Remember(new() { Title = $"Updated {Count(picked.Count, "driver", "drivers")}", Kind = "note" }); await Host.Tell("Your drivers are updated", code == 3 ? "Restart your PC to finish." : "You can go on right away."); break;
+            case 0 or 3: HealthPage.Updated = true; Checks.AskAgain(); Store.Remember(new() { Title = $"Updated {Count(picked.Count, "driver", "drivers")}", Kind = "note" }); await Host.Tell("Your drivers are updated", code == 3 ? "Restart your PC to finish." : "You can go on right away."); break;
             case 4: await Host.Tell("Windows doesn't offer these any more", "It may have just installed them, or taken them back."); break;
             default: await Host.Tell("Not every driver went in", "Open Windows Update to see which one stopped, and try again after a restart."); break;
         }
@@ -1277,7 +1281,7 @@ public class BackupPage() : Page("Backup", "M3,6 L10,2.5 L17,6 L10,9.5 Z M3,10 L
     readonly Group guide = new("Set up your backup", "Follow these in order. Each one ticks itself off."), state = new("Your backup"), what = new("Folders to back up"), past = new("Saved versions");
     CancellationTokenSource? working;
 
-    static Backup? Ready => Tools.Restic is { } exe && Store.Settings.BackupTo is { } to && Store.Unseal(Store.Settings.BackupKey) is { } key ? new(exe, to, key) : null;
+    static Backup? Ready => AutoBackup.Mine;
 
     protected override Task LoadAsync() { foreach (var g in new[] { state, what }) Groups.Add(g); return AgainAsync(); }
 
@@ -1286,7 +1290,8 @@ public class BackupPage() : Page("Backup", "M3,6 L10,2.5 L17,6 L10,9.5 Z M3,10 L
         if (working is not null) return;
         var s = Store.Settings;
         var mine = s.BackupTo is null ? await Task.Run(Keybase.Mine) : null;
-        what.With([.. s.BackupFolders.Select(object (f) => new Item(f, Directory.Exists(f) ? null : "Not there right now", Directory.Exists(f) ? Status.Info : Status.Attention, new Press("Remove", async () => { s.BackupFolders.Remove(f); Store.Save(); await AgainAsync(); })))]);
+        var here = await Task.Run(() => s.BackupFolders.ToList().Where(Directory.Exists).ToHashSet()); // a drive that's asleep or far away answers slowly
+        what.With([.. s.BackupFolders.Select(object (f) => new Item(f, here.Contains(f) ? null : "Not there right now", here.Contains(f) ? Status.Info : Status.Attention, new Press("Remove", async () => { s.BackupFolders.Remove(f); Store.Save(); await AgainAsync(); })))]);
         if (s.BackupFolders.Count == 0) what.Items.Add(new Item("No folders yet"));
         what.Offer(new Press("Add a folder", AddAsync), new Press("Add Documents, Pictures and Desktop", UsualAsync));
         Groups.Remove(past);
@@ -1320,16 +1325,36 @@ public class BackupPage() : Page("Backup", "M3,6 L10,2.5 L17,6 L10,9.5 Z M3,10 L
             state.With(new Item("Ironkeep needs your recovery key again", $"Windows couldn't unlock the saved copy. The backup in {s.BackupTo} is still fine.", Status.Attention, new Press("Enter key", ConnectAsync, true)));
             return;
         }
+        if (AutoBackup.Line is { } going)
+        {
+            state.With(going);
+            _ = ThenAsync(AutoBackup.Running);
+            return;
+        }
         var days = s.LastBackup is { } last ? (int)(DateTime.Now - last).TotalDays : (int?)null;
-        state.With(new Item(days is null ? "Ready for the first backup" : days <= 0 ? "Backed up today" : days == 1 ? "Backed up yesterday" : $"Last backup was {days} days ago",
+        var next = s.BackupEvery is null ? null : await Task.Run(() => Schedule.Next(Schedule.Backups));
+        var auto = s.BackupEvery is not null && next is not null;
+        state.With([new Item(days is null ? "Ready for the first backup" : days <= 0 ? "Backed up today" : days == 1 ? "Backed up yesterday" : $"Last backup was {days} days ago",
                 $"Goes to {s.BackupTo}", days is null or > 7 ? Status.Attention : Status.Good, new Press("Back up now", RunAsync, true)),
             new Item("Test the backup", s.LastRestoreTest is { } t ? $"Last passed on {t:d}. A backup you've never tested isn't a backup." : "Pulls a few files back out to prove it works.", s.LastRestoreTest is null ? Status.Attention : Status.Good, new Press("Test now", TestAsync)),
+            new Item("Back up by itself", s.LastBackup is null ? "Run the first backup yourself. After that, Ironkeep can do the next ones." : auto ? $"Next: {next:f}, or when your PC is next on.{(s.LastAuto is { } how ? $"\nLast time: {how}" : "")}"
+                : s.BackupEvery is null ? "Off. If you turn it on, Windows starts Ironkeep for a moment at noon, and it saves what changed." : "Windows lost the schedule. Turn it on again.") { Locked = s.LastBackup is null }.WithSwitch(auto, async want =>
+            {
+                if (want && !await Host.Confirm("Back up by itself every day?", $"Windows starts Ironkeep at noon, or later that day if your PC was off. It saves what changed in {Count(s.BackupFolders.Count, "folder", "folders")} to {s.BackupTo}, then closes.\n\nIt never deletes an old version, so the backup slowly grows. You get a note if none has worked for about a week.\n\n{(Keybase.Owns(s.BackupTo) ? "Keybase has to be running and signed in." : "The drive has to be plugged in at that time. Ransomware can reach a drive that's always plugged in, so unplug it now and then.")}", "Turn it on")) return auto;
+                var o = await Task.Run(() => Schedule.BackUp(want ? "Daily" : null));
+                Report(o);
+                await AgainAsync();
+                return o.Worked ? want : auto;
+            }),
+            .. !auto ? Array.Empty<object>() : [new Item("How often", "At noon. On battery it waits for the next time, unless the last backup is old.", Status.Info, [.. new[] { "Daily", "Weekly" }.Select(f => new Press(f, async () => { Report(await Task.Run(() => Schedule.BackUp(f))); await AgainAsync(); }, s.BackupEvery == f))])],
             new Item("Remind me", "Windows starts Ironkeep for a moment on Sundays at noon. If your last backup is about a week old, you get a small note.").WithSwitch(s.RemindBackup && await Task.Run(() => Schedule.Next(Schedule.Reminder)) is not null, async want => { var o = await Task.Run(() => Schedule.Remind(want)); Report(o); return o.Worked ? want : s.RemindBackup; }),
-            new Item("Recovery key", "Without it, nobody can open the backup, including you.", Status.Info, new Press("Show key", ShowKeyAsync), new Press("Use another place", MoveAsync)));
+            new Item("Recovery key", "Without it, nobody can open the backup, including you.", Status.Info, new Press("Show key", ShowKeyAsync), new Press("Use another place", MoveAsync))]);
         past.With().Offer(new Press("Show saved versions", VersionsAsync));
         past.Detail = null;
         Groups.Add(past);
     }
+
+    async Task ThenAsync(Task running) { await running; if (Showing) await AgainAsync(); }
 
     async Task AddAsync()
     {
@@ -1443,6 +1468,7 @@ public class BackupPage() : Page("Backup", "M3,6 L10,2.5 L17,6 L10,9.5 Z M3,10 L
     {
         var s = Store.Settings;
         if (!await Host.Confirm("Back up somewhere else?", $"The backup in {s.BackupTo} stays as it is, but Ironkeep forgets its recovery key. Make sure you have that key first, because you need it to use that backup again.\n\nThe new place gets its own key.", "I have the key")) return;
+        if (s.BackupEvery is not null) await Task.Run(() => Schedule.BackUp(null)); // the new place starts with a backup you make yourself
         (s.BackupTo, s.BackupKey, s.LastBackup, s.LastRestoreTest) = (null, null, null, null);
         Store.Save();
         await AgainAsync();
@@ -1699,7 +1725,7 @@ public class SettingsPage(Func<Sidebar> sidebar, Action applyTheme, Action showT
         sidebar().Moved += Arrange;
         debug.With(new Item("Debug report", "Copies your results, versions and recent log, ready to paste.", Status.Info, new Press("Copy report", async () => { Host.Notify("Putting the report together"); Host.Copy(await Task.Run(DebugReport.Build)); Host.Notify("Debug report copied"); }, true)),
             new Item("Log files", "One a day, kept for a week.", Status.Info, new Press("Open folder", () => { Directory.CreateDirectory(Log.Folder); Host.ShowFile(Log.Folder); })));
-        about.With(new Item($"BosaTek Ironkeep {DebugReport.Version}", "No ads and nothing to buy. Nothing runs in the background unless you turn on scheduled cleaning, backup reminders or background watching. Goes online only when you ask the AI, check a password or email address, look for and install apps, or check for a new version. Never runs as admin.", Status.Info, new Press("Check for a new version", async () =>
+        about.With(new Item($"BosaTek Ironkeep {DebugReport.Version}", "No ads and nothing to buy. Nothing runs in the background unless you turn on scheduled cleaning, automatic backups, backup reminders or background watching. Goes online only when you ask the AI, check a password or email address, look for and install apps, or check for a new version. Never runs as admin.", Status.Info, new Press("Check for a new version", async () =>
             {
                 if (await Advisor.NewerAsync(DebugReport.Version, default) is not { } newer) Host.Notify("You have the newest version");
                 else if (await Host.Confirm($"Ironkeep {newer} is out", $"You have {DebugReport.Version}. Download it from Ironkeep's page with Code, Download ZIP. Unpack it and run Start Ironkeep. Your settings stay.", "Open the page")) Host.Open(MainPages.Home);
