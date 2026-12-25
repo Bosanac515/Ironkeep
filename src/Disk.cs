@@ -95,6 +95,8 @@ public static partial class Disk
     // Set on OneDrive files that aren't really on this PC. Opening one downloads it, so they're never opened.
     const FileAttributes CloudOnly = (FileAttributes)0x400000 | (FileAttributes)0x40000 | FileAttributes.Offline;
 
+    public static bool InCloud(string file) => (File.GetAttributes(file) & CloudOnly) != 0;
+
     public const string ThisPC = "This PC";
 
     static readonly EnumerationOptions everything = new() { AttributesToSkip = 0, IgnoreInaccessible = false, BufferSize = 64 * 1024 };

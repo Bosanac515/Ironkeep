@@ -201,7 +201,7 @@ public class SecurityPage : Page
 }
 
 /// <summary>Web and app addresses pages may open, besides Windows' own settings.</summary>
-public static class MainPages { public const string ThreatInfo = "https://go.microsoft.com/fwlink/?linkid=142185&threatid=", SecondOpinion = "https://www.virustotal.com/gui/file/", ProtonGuide = "https://protonvpn.com/support/wireguard-configurations", BreachSource = "https://xposedornot.com/", Home = "https://github.com/Bosanac515/Ironkeep"; }
+public static class MainPages { public const string ThreatInfo = "https://go.microsoft.com/fwlink/?linkid=142185&threatid=", SecondOpinion = "https://www.virustotal.com/gui/file/", ThirdOpinion = "https://www.hybrid-analysis.com/search?query=", ProtonGuide = "https://protonvpn.com/support/wireguard-configurations", BreachSource = "https://xposedornot.com/", Home = "https://github.com/Bosanac515/Ironkeep"; }
 
 public class FirewallPage : Page
 {
@@ -278,12 +278,14 @@ public class FirewallPage : Page
 public class DeveloperPage() : Page("Developer", "M2,4 h16 v12 h-16 z M5,8 L7.5,10 L5,12 M9.5,12.5 h4", "Let Kali, your tools and your projects run without Windows getting in the way. You open small doors here, so you never have to turn protection off.")
 {
     readonly Group linux = new("Linux on this PC", "Turn this on and Defender stops checking that Linux, so your tools aren't slowed down or removed."), folders = new("Trusted project folders", "Defender skips everything in these. Keep them small, and only for code you know."),
+        machines = new("Virtual machines", "Whole computers from VMware and VirtualBox. Deleting one moves its folder to the Recycle Bin."),
         ports = new("Open ports", "Lets other devices on a private network reach something you're running, such as a web server in Kali. Public networks stay closed."), windows = new("Windows settings for developers") { Folds = true, Open = false };
 
     protected override Task LoadAsync()
     {
         folders.Offer(new Press("Trust a folder", AddAsync, true));
-        foreach (var g in new[] { linux, folders, ports, windows }) Groups.Add(g);
+        machines.Offer(new Press("Search every drive", SearchAsync));
+        foreach (var g in new[] { linux, machines, folders, ports, windows }) Groups.Add(g);
         windows.With(
             new Item("Smart App Control", $"{Smart()} It can't make exceptions. \"Block unfamiliar apps\" on the Security page does a similar job and can.", Status.Info, new Press("Open", () => Host.Open("windowsdefender://smartapp")), new Press("Go to Security", () => Host.Go("Security"))),
             new Item("Developer settings", "Developer mode, long paths, Terminal and sudo.", Status.Info, new Press("Open", () => Host.Open("ms-settings:developers"))),
@@ -318,9 +320,13 @@ public class DeveloperPage() : Page("Developer", "M2,4 h16 v12 h-16 z M5,8 L7.5,
                     return o.Worked ? want : on;
                 });
             if (d.Version == 2 && places.Count > 0 && File.Exists(d.Disk)) line.Buttons = [new Press("Free up space", async () => { await Actions.CleanLinuxAsync(d, line); await AgainAsync(); }), new Press("Back up", async () => { await Actions.BackUpLinuxAsync(d, line); await AgainAsync(); })];
+            if (places.Count > 0 && Linux.OwnerOf(d) is null) line.Buttons = [.. line.Buttons, new Press("Delete", async () => { await Actions.DeleteLinuxAsync(d, line); await AgainAsync(); })];
+            line.Detail += $"\n{d.Folder}{(Linux.OwnerOf(d) is { } app ? $". Belongs to {app}, so remove it there." : "")}";
             return Actions.SafetyCopy(d, AgainAsync) is { } copy ? [line, copy] : [line];
         })]);
         if (linux.Items.Count == 0) linux.Items.Add(new Item("No Linux found", "Install one with \"wsl --install kali-linux\" in Terminal, and it shows up here."));
+
+        await ShowMachinesAsync();
 
         var system = found.SelectMany(Linux.Places).ToHashSet(StringComparer.OrdinalIgnoreCase);
         folders.With([.. trusted.Where(t => !system.Contains(t)).Select(object (t) => new Item(Path.GetFileName(t), t, Status.Info, new Press("Scan it again", async () => { Report(await Fixes.TrustAsync(Path.GetFileName(t), [t], false)); await AgainAsync(); })).WithPicture("folder").WithPill("Not scanned", Status.Attention))]);
@@ -332,6 +338,43 @@ public class DeveloperPage() : Page("Developer", "M2,4 h16 v12 h-16 z M5,8 L7.5,
         if (found.Count > 0 && !Linux.Mirrored())
             ports.Items.Add(new Item("Linux needs one more setting", "Other devices can only reach Linux when it shares this PC's address. Add these two lines to .wslconfig in your user folder, then run \"wsl --shutdown\".", Status.Info));
         if (found.Count > 0 && !Linux.Mirrored()) ports.Items.Add(new Snippet("[wsl2]\r\nnetworkingMode=mirrored"));
+    }
+
+    Item? search;
+    bool searched;
+
+    async Task ShowMachinesAsync()
+    {
+        var all = await Task.Run(Vms.List);
+        machines.With([.. new object?[] { search }.OfType<object>(), .. all.Select(m =>
+        {
+            if (Item.Busy.FirstOrDefault(b => m.File.Equals(b.Of)) is { } going) return going;
+            var line = new Item(m.Name, $"{m.Folder}{(m.Used is { } used ? $"\nLast used {used:d}." : "")}{(Vms.InOneDrive(m.Folder) ? " It's in OneDrive, which uploads it again after each use." : "")}") { Tags = [m.Maker], Of = m.File }.WithPicture("monitor").WithPill(m.Size > 0 ? Verdicts.Size(m.Size) : "Size unknown", Status.Info);
+            line.Buttons = [new Press("Show folder", () => Host.ShowFile(m.File)), new Press("Delete", async () => { await Actions.DeleteMachineAsync(m, all, line); await ShowMachinesAsync(); })];
+            return line;
+        }), .. Vms.Searched.Disks.Where(d => File.Exists(d.Path)).Select(d => new Item(Path.GetFileName(d.Path), $"{Path.GetDirectoryName(d.Path)}\n{d.About}", Status.Info, new Press("Show file", () => Host.ShowFile(d.Path))) { Tags = ["Virtual disk"] }.WithPicture("disk").WithPill(Verdicts.Size(d.Size), Status.Info))]);
+        // Hyper-V keeps its list from normal apps, so say so instead of leaving it out.
+        if (File.Exists(Path.Combine(Environment.SystemDirectory, "virtmgmt.msc"))) machines.Items.Add(new Item("Hyper-V", "Windows only shows its machines to administrators. Open Hyper-V Manager from the Start menu to see or delete them."));
+        if (machines.Items.Count == 0) machines.Items.Add(new Item(searched ? "None found" : "None on VMware's or VirtualBox's list", searched ? "There are no virtual machines on your drives." : "One you copied here or no longer have in the app can still be on a drive. Search to find it."));
+    }
+
+    async Task SearchAsync()
+    {
+        if (search is not null) { Host.Notify("Already searching"); return; }
+        using var stop = new CancellationTokenSource();
+        var line = search = new Item("Searching every drive", null, Status.Info, new Press("Stop", stop.Cancel)).Work("Starting");
+        try
+        {
+            machines.Items.Insert(0, line);
+            var drives = StoragePage.Drives();
+            var used = (double)drives.Sum(d => d.TotalSize - d.AvailableFreeSpace);
+            var progress = new Progress<(int Files, long Bytes)>(p => { if (line.Working) line.Work($"{p.Files:N0} files", used > 0 ? Math.Min(0.99, p.Bytes / used) : null); });
+            Vms.Searched = await Task.Run(() => Vms.Sort(Disk.Scan([.. drives.Select(d => d.Name)], progress, stop.Token), Linux.List()));
+            searched = true;
+        }
+        catch (OperationCanceledException) { }
+        finally { search = null; line.Finish(); await ShowMachinesAsync(); }
+        if (searched && !stop.IsCancellationRequested) Host.Notify($"Found {Count(machines.Items.OfType<Item>().Count(i => i.Tags.Count > 0), "virtual machine or disk", "virtual machines and disks")}");
     }
 
     static async Task<bool> AskAsync(string what, string why, string places)
@@ -948,7 +991,7 @@ public class ArrivalsPage : Page
             { Kind: "app" } => [new("Go to Apps", () => Host.Go("Apps")), .. Fine(a)],
             { Kind: "startup" } => [new("Go to Startup", () => Host.Go("Startup")), .. Fine(a)],
             { Open: true } => [new("Lock away", async () => Report(await Task.Run(() => Guard.LockAway(a))), a.Look == Status.Problem), new("Delete", () => DeleteAsync(a)), new("Second opinion", () => LookUpAsync(a)), .. Fine(a)],
-            _ => [new("Check again", async () => { await Guard.AgainAsync(a, default); Host.Notify($"Checked {a.Name} again"); }), new("Show file", () => Host.ShowFile(a.Path))]
+            _ => [new("Check again", async () => { await Guard.AgainAsync(a, default); Host.Notify($"Checked {a.Name} again"); }), .. a.Kind == "download" ? [new Press("Second opinion", () => LookUpAsync(a))] : Array.Empty<Press>(), new("Show file", () => Host.ShowFile(a.Path))]
         };
         var item = new Item(a.Name, $"{a.Why}\n{a.When:g}{(file && a.Path.Length > 0 && !Guard.Downloads.Equals(Path.GetDirectoryName(a.Path), StringComparison.OrdinalIgnoreCase) ? $". {Guard.Plainly(a.Path)}" : "")}", Status.Info, buttons)
         {
@@ -988,6 +1031,8 @@ public class ArrivalsPage : Page
     static async Task LookUpAsync(Arrival a)
     {
         if (await Task.Run(() => Guard.Fingerprint(a)) is not { } print) { await Host.Tell("The file isn't there any more", "It moved or changed since it was checked."); return; }
-        if (await Host.Confirm("Look it up on VirusTotal?", "This opens VirusTotal in your browser, where dozens of antivirus companies share their results. Only the file's fingerprint is sent, never the file or its name.\n\nIf it says there's no match, nobody has checked this file yet. That's normal for something new or homemade, but it isn't a good sign for a popular app.", "Open VirusTotal")) Host.Open(MainPages.SecondOpinion + print);
+        if (!await Host.Confirm("Look it up on two sites?", "This opens both in your browser. They only get the file's fingerprint, never the file or its name.\n\n1.  VirusTotal shows what dozens of antivirus companies say about it.\n2.  Hybrid Analysis shows what it did when somebody ran it on a test PC. It may ask you to prove you're human.\n\nNo match means nobody has checked this file there yet. That's normal for something new or homemade, but it isn't a good sign for a popular app. You can upload a file there yourself, but others may then get to see it, so never upload anything private.", "Open both")) return;
+        Host.Open(MainPages.SecondOpinion + print);
+        Host.Open(MainPages.ThirdOpinion + print);
     }
 }

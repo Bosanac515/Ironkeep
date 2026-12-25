@@ -6,6 +6,11 @@
 - Every change can be undone where Windows allows it, and nothing is removed without approval.
 - The window never freezes: slow work runs in the background and can be stopped. (idea from Arke)
 
+## Built, version 1.0 beta 9
+1. Second opinion opens Hybrid Analysis next to VirusTotal, and works on every download, not only the ones with a warning
+2. Every VMware and VirtualBox machine with its folder and size, and a search of every drive for forgotten ones
+3. Delete a virtual machine (to the Recycle Bin) or a whole Linux (for good, after typing its name)
+
 ## Built, version 1.0 beta 8
 1. Quick clicking: pages are read ahead once Health is done, stay drawn, and are only read again when something may have changed
 2. Windows Update is asked once instead of once per page

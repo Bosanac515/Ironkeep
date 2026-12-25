@@ -60,12 +60,62 @@ static class Real
             Is($"{what} off", o.Worked && Schedule.Next(name) is null, o.Say);
         }
 
+        await MachinesAsync();
         await BackupsAsync();
         Console.WriteLine(failed == 0 ? "Real Windows: all good." : $"Real Windows: {failed} failed.");
         return failed == 0 ? 0 : 1;
     }
 
     static async Task Twice(Page page) { await page.OpenAsync(); Page.Doubt(); await page.OpenAsync(); }
+
+    static async Task<string> RunAsync(string exe, params string[] args)
+    {
+        var ran = await Tools.RunAsync(exe, args, default);
+        if (ran.Code != 0) Console.WriteLine($"  {Path.GetFileName(exe)} {string.Join(' ', args)}: code {ran.Code} {ran.Output} {ran.Errors}");
+        return ran.Output;
+    }
+
+    /// <summary>Real VirtualBox machines and a real, tiny Linux, made here and deleted the way Ironkeep does it.</summary>
+    static async Task MachinesAsync()
+    {
+        var box = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"Oracle\VirtualBox\VBoxManage.exe");
+        if (!File.Exists(box)) Is("VirtualBox is installed", false);
+        else
+        {
+            var home = Directory.CreateDirectory(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "real-vms")).FullName;
+            await RunAsync(box, "createvm", "--name", "Old Kali", "--basefolder", home, "--register");
+            await RunAsync(box, "createmedium", "disk", "--filename", Path.Combine(home, "Old Kali", "Old Kali.vdi"), "--size", "64", "--variant", "Fixed");
+            await RunAsync(box, "storagectl", "Old Kali", "--name", "SATA", "--add", "sata");
+            await RunAsync(box, "storageattach", "Old Kali", "--storagectl", "SATA", "--port", "0", "--type", "hdd", "--medium", Path.Combine(home, "Old Kali", "Old Kali.vdi"));
+            await RunAsync(box, "snapshot", "Old Kali", "take", "clean");
+            await RunAsync(box, "clonevm", "Old Kali", "--snapshot", "clean", "--options", "Link", "--name", "Copy", "--basefolder", home, "--register");
+            var all = Vms.List();
+            Is("both real machines are found", all.Count(m => m.Id is not null) == 2, string.Join(", ", all.Select(m => $"{m.Name} {m.Maker} {Verdicts.Size(m.Size)}")));
+            if (all.FirstOrDefault(m => m.Name == "Old Kali") is { } old && all.FirstOrDefault(m => m.Name == "Copy") is { } copy)
+            {
+                var no = await Vms.DeleteAsync(old, all);
+                Is("a linked copy protects the one it came from", !no.Worked && no.Say.Contains("Delete Copy first") && File.Exists(old.File), no.Say);
+                foreach (var m in new[] { copy, old })
+                {
+                    var o = await Vms.DeleteAsync(m, Vms.List());
+                    var left = await RunAsync(box, "list", "vms");
+                    Is($"{m.Name} is deleted", o.Worked && !Directory.Exists(m.Folder) && !left.Contains($"\"{m.Name}\"") && Vms.List().All(x => x.Name != m.Name), $"{o.Say}. VirtualBox still lists: {left.Trim()}");
+                }
+                var bin = await RunAsync(Path.Combine(Environment.SystemDirectory, "cmd.exe"), "/c", "dir /s /b /a C:\\$Recycle.Bin");
+                Is("and can be put back from the Recycle Bin", bin.Contains("Old Kali.vdi"));
+            }
+        }
+
+        var tar = Path.Combine(Path.GetTempPath(), "tiny.tar");
+        var (from, to) = (Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "tiny")).FullName, Path.Combine(Path.GetTempPath(), "tiny-linux"));
+        Directory.CreateDirectory(Path.Combine(from, "etc"));
+        await File.WriteAllTextAsync(Path.Combine(from, "etc", "hostname"), "tiny");
+        await RunAsync(Path.Combine(Environment.SystemDirectory, "tar.exe"), "-cf", tar, "-C", from, "etc");
+        Directory.CreateDirectory(to);
+        await Linux.RunAsync(["--import", "tiny-test", to, tar, "--version", "1"]);
+        if (Linux.List().FirstOrDefault(d => d.Name == "tiny-test") is not { } tiny) { Console.WriteLine("skip deleting a Linux: WSL can't install one here"); return; }
+        Is("a real Linux is deleted", await Linux.DeleteAsync(tiny) && !Directory.Exists(Path.Combine(to, "rootfs")));
+    }
 
     /// <summary>A real backup with restic, by hand and then started by Windows with the installed Ironkeep, like it would on your PC.</summary>
     static async Task BackupsAsync()

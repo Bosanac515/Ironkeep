@@ -390,6 +390,37 @@ public static class Actions
         finally { copying = shrinking = false; line.Buttons = buttons; line.Finish(); }
     }
 
+    /// <summary>Erases a whole Linux. There's no way back, so you type its name first.</summary>
+    public static async Task DeleteLinuxAsync(Distro d, Item line)
+    {
+        if (shrinking) { Host.Notify("Ironkeep is already working on a Linux disk"); return; }
+        if (File.Exists(Linux.CopyOf(d))) { await Host.Tell("It still has a safety copy", $"That's from when its disk was shrunk. Delete the copy first, then {d.Name}, so nothing is left behind."); return; }
+        var size = File.Exists(d.Disk) ? $" You get back {Verdicts.Size(new FileInfo(d.Disk).Length)}." : "";
+        if (!await Host.ConfirmTyped($"Delete {d.Name} for good?", $"This is the Linux you open in Terminal, in:\n{d.Folder}\n\nIt isn't a VMware or VirtualBox machine. Those are listed separately, even if one has the same name.\n\nEverything inside is erased right away: files, tools, notes and settings.{size} It does not go to the Recycle Bin, and nothing brings it back. If you might need anything from it, cancel and press Back up first.", d.Name, "Delete it")) return;
+        shrinking = true;
+        line.Work($"Deleting {d.Name}");
+        try
+        {
+            if (!await Linux.DeleteAsync(d)) { line.Finish(); await Host.Tell($"{d.Name} is still there", "WSL couldn't delete it. Close every Linux window and Docker, then try again."); return; }
+            Store.Remember(new() { Title = $"Deleted {d.Name}, a whole Linux", Kind = "note" });
+            Host.Notify($"{d.Name} is deleted");
+            // Otherwise Defender would keep skipping a place that's empty now.
+            if (Linux.Places(d) is { Count: > 0 } places && places.Any(p => Store.Settings.Trusted.Contains(p, StringComparer.OrdinalIgnoreCase))) await Fixes.TrustAsync(d.Name, places, false);
+        }
+        finally { shrinking = false; line.Finish(); }
+    }
+
+    public static async Task DeleteMachineAsync(Vm m, IReadOnlyList<Vm> all, Item line)
+    {
+        line.Work($"Checking {m.Name}");
+        var no = await Task.Run(() => Vms.WhyNot(m, all));
+        line.Finish();
+        if (no is not null) { await Host.Tell($"{m.Name} can't go yet", no); return; }
+        if (!await Host.Confirm($"Delete {m.Name}?", $"This is the {m.Maker} machine in:\n{m.Folder}\n\nIts whole folder moves to the Recycle Bin, {Verdicts.Size(m.Size)}, with everything saved inside the machine. You can put it back from there. The space comes back once you empty the bin. If it's too big for the bin, Windows asks before it deletes anything for good.{(Vms.InOneDrive(m.Folder) ? "\n\nIt's in OneDrive, so it also goes from OneDrive online." : "")}\n\nThe Linux you open in Terminal is separate and stays.", "Delete")) return;
+        line.Work($"Moving {m.Name} to the Recycle Bin");
+        try { Report(await Vms.DeleteAsync(m, all)); } finally { line.Finish(); }
+    }
+
     static async Task<bool> PutBackAsync(Distro d)
     {
         if (!await Linux.StopAsync(d)) return false;
@@ -586,7 +617,7 @@ public class StoragePage : Page
     CancellationTokenSource? working;
 
     /// <summary>Every drive in or plugged into this PC. Not network or online drives, which are kept somewhere else.</summary>
-    static List<DriveInfo> Drives() => [.. DriveInfo.GetDrives().Where(d => d.DriveType is DriveType.Fixed or DriveType.Removable && d.IsReady && !Keybase.Owns(d.Name))];
+    public static List<DriveInfo> Drives() => [.. DriveInfo.GetDrives().Where(d => d.DriveType is DriveType.Fixed or DriveType.Removable && d.IsReady && !Keybase.Owns(d.Name))];
     static string Home => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
     static string System => Path.GetPathRoot(Environment.SystemDirectory) ?? "C:\\";
 
