@@ -52,7 +52,7 @@ Ironkeep is made for Windows 11. It also opens on Windows 10, but that's barely 
 |---|---|
 | Health | Your PC's protection as a castle tower, with a score out of 100. A button under the tower goes through every recommendation one by one. Press "I'm fine with this" and something stops counting against you. |
 | Security | Every antivirus Windows knows about, quick, full, folder and offline scans, threats and how to remove them, stronger Defender options, a daily scan that catches up when your PC was off, and blocking unfamiliar apps with exceptions |
-| Arrivals | Checks every new download, app and startup entry. Keeps a history, and can lock a file away, delete it or put it back. |
+| Arrivals | Checks every new download, app and startup entry. Keeps a history, and can lock a file away, delete it or put it back. Second opinion looks a file up on VirusTotal and Hybrid Analysis by its fingerprint. |
 | Firewall | Firewall for each kind of network, which apps are online now, block an app from the internet, see which apps accept connections. If another firewall such as Norton's is in charge, it says so, because blocks only work in the one that is. |
 | Privacy | 13 switches for what Windows shares and the ads it shows, and which apps used your camera and microphone |
 | Passwords | Opens KeePassXC after an antivirus check, makes passwords, guided import, leaked-password check, and which known breaches your email address is in |
@@ -66,7 +66,7 @@ Ironkeep is made for Windows 11. It also opens on Windows 10, but that's barely 
 | Gaming | Game boost, end apps or stop them starting with Windows, Windows' gaming settings, graphics card for each game, graphics driver age |
 | Advisor | Optional AI (your own Groq or Gemini key). Ask it anything about Ironkeep or this PC, let it suggest next steps and apps to remove, or have it judge a scam |
 | Add-ons | Free extras for things Ironkeep doesn't do itself, each with its catch: Keybase, Cryptomator, Brave, uBlock Origin, breach alerts, Malwarebytes, AdwCleaner and Autoruns |
-| Developer | Trust Kali and project folders in Defender, clear space inside Kali and give it back to Windows, back up a whole Linux, open ports, Windows' developer settings |
+| Developer | Trust Kali and project folders in Defender, clear space inside Kali and give it back to Windows, back up or delete a whole Linux, find and delete VMware and VirtualBox machines, open ports, Windows' developer settings |
 | History | Everything Ironkeep changed, with undo, and restore points with their space limit |
 | Settings | Colors, strict score, sidebar, tour, AI key, debug report, check for a new version |
 
@@ -81,7 +81,7 @@ Antivirus counts for 25 points, firewall and updates 15 each, backup 12, passwor
 ## Promises
 
 - Nothing changes until you press a button, and you see the list first.
-- Your own files go to the Recycle Bin. Only caches, crash reports, the Recycle Bin itself, and a shredded file, new download or password export you confirm are deleted for good.
+- Your own files go to the Recycle Bin. Only caches, crash reports, the Recycle Bin itself, and a shredded file, new download, password export or whole Linux you confirm are deleted for good.
 - Ironkeep's own code never runs as admin. Admin changes use Microsoft's own signed tools, after the Windows prompt.
 - It goes online only when you ask the AI, check a password or email address, look for and install apps, check for a new version, or open a page about a threat, file or add-on. A password is never sent, only the start of its fingerprint. An email address is sent whole, to XposedOrNot. If you back up to Keybase, Keybase uploads the backup.
 - No ads. Nothing runs in the background unless you turn on scheduled cleaning, automatic backups, backup reminders or background watching. All are off at first. While Ironkeep is open, it reads its other pages ahead so they open at once. That only looks at this PC.
@@ -111,6 +111,8 @@ App updates, uninstalls, installs and emptied Recycle Bins can't be undone.
 | Trusting a folder or Kali | Defender stops checking it, so malware in there isn't caught. | Turn it off on the Developer page |
 | Shredding a file | It's overwritten and gone. | Nothing brings it back |
 | Setting up a backup | restic makes encrypted copies. Only the recovery key opens them. | Restore on the Backup page. Without the key, nobody can |
+| Deleting a virtual machine | Its whole VMware or VirtualBox folder moves to the Recycle Bin, with everything saved inside the machine. Ironkeep refuses if the folder holds anything else, if the machine is open, or if a linked copy needs its disk. | Restore it from the Recycle Bin. For VirtualBox, open its .vbox file afterwards |
+| Deleting a Linux, such as Kali | The Linux you open in Terminal is erased with everything in it. You type its name first. | Nothing brings it back. Press Back up first if you might need it |
 | Clearing space in Kali | Old installers, old logs and download caches go. Tools, wordlists and your files stay. | They download again when needed |
 | Backing up Kali | Linux shuts down. Ironkeep copies its whole disk to a folder you choose and checks the copy byte for byte. The copy isn't encrypted. | Delete the copy |
 | Shrinking Kali's disk | Linux shuts down. Ironkeep makes a copy and checks it, WSL's own tool shrinks the disk, and Ironkeep starts Linux twice, reads every file's details and writes a test file. If anything is wrong, the copy goes back by itself. | Put it back on the Developer page, until you delete the copy |
@@ -169,7 +171,7 @@ GitHub runs the same checks on Windows after every change (`.github/workflows/te
 - `Checks.cs` asks Windows. `Verdicts.cs` decides what the answers mean.
 - `Fixes.cs` makes every change and its undo. `Admin` in `Tools.cs` is the full list of admin actions.
 - `Score.cs` works out the score. `Protect.cs` reads Defender, the firewall, connections, WSL and drivers.
-- `Guard.cs` checks new files. `Schedule.cs` starts cleaning, backups and reminders on a timer. `Backup.cs` runs restic. `AddOns.cs` is the list of add-ons. `Leftovers.cs` finds what removed apps left.
+- `Guard.cs` checks new files. `Schedule.cs` starts cleaning, backups and reminders on a timer. `Backup.cs` runs restic. `Vms.cs` finds and deletes virtual machines. `AddOns.cs` is the list of add-ons. `Leftovers.cs` finds what removed apps left.
 - `Savings.cs` finds space to save. `Explorer.cs` is the file browser. `Meter.cs` reads the live numbers and decides what slows a PC down. `Installed.cs` and `Games.cs` find apps, Store apps and games. `Deleted.cs` reads Windows' log of deleted names. `Walk.cs` is the walkthrough on Health.
 - `Trust.cs` knows apps by name and checks signatures. `Icons.cs` holds the pixel drawings.
 - `Pages.cs` and `MorePages.cs` describe the pages. `Theme.xaml` and `MainWindow.xaml` draw them.

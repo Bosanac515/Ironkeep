@@ -375,6 +375,16 @@ public static class Linux
     public const string Health = "find / -xdev -ls >/dev/null 2>&1; t=/var/tmp/ironkeep-check; dd if=/dev/zero of=$t bs=1M count=64 conv=fsync 2>/dev/null; echo unwritten $?; rm -f $t; sync; "
         + "echo errors $(dmesg 2>/dev/null | grep -c 'EXT4-fs error'); echo locked $(grep -c ' / ext4 ro' /proc/mounts)";
 
+    /// <summary>Some programs keep their own Linux here. Deleting it behind their back breaks them.</summary>
+    public static string? OwnerOf(Distro d) => d.Name.StartsWith("docker-desktop", StringComparison.OrdinalIgnoreCase) ? "Docker Desktop" : d.Name.StartsWith("rancher-desktop", StringComparison.OrdinalIgnoreCase) ? "Rancher Desktop" : d.Name.StartsWith("podman-", StringComparison.OrdinalIgnoreCase) ? "Podman" : null;
+
+    /// <summary>Erases a Linux and its disk with WSL's own command. False when it's still there afterwards.</summary>
+    public static async Task<bool> DeleteAsync(Distro d)
+    {
+        await RunAsync(["--unregister", d.Name]);
+        return !(await Task.Run(List)).Any(x => x.Name == d.Name);
+    }
+
     public static string CopyOf(Distro d) => d.Disk + ".before-shrinking";
 
     /// <summary>

@@ -285,7 +285,7 @@ public partial class MainWindow : Window, IHost
     public void Open(string address)
     {
         var threat = address.StartsWith(MainPages.ThreatInfo, StringComparison.Ordinal) && long.TryParse(address[MainPages.ThreatInfo.Length..], out _);
-        var lookUp = address.StartsWith(MainPages.SecondOpinion, StringComparison.Ordinal) && address[MainPages.SecondOpinion.Length..] is { Length: 64 } print && print.All(char.IsAsciiHexDigit);
+        var lookUp = new[] { MainPages.SecondOpinion, MainPages.ThirdOpinion }.Any(site => address.StartsWith(site, StringComparison.Ordinal) && address[site.Length..] is { Length: 64 } print && print.All(char.IsAsciiHexDigit));
         if (!threat && !lookUp && address is not (MainPages.ProtonGuide or MainPages.BreachSource or MainPages.Home or Installed.EpicLibrary) && !allowed.Any(a => address.StartsWith(a, StringComparison.Ordinal)) && AddOns.All.All(a => a.Site != address)) throw new ArgumentException("Not a Windows page.", nameof(address));
         try { Process.Start(new ProcessStartInfo(address) { UseShellExecute = true })?.Dispose(); }
         catch (Exception e) when (e is Win32Exception or FileNotFoundException) { Log.Error("open", e); _ = Tell("Windows couldn't open that page", "Search for it in the Start menu instead."); }

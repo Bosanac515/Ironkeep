@@ -948,6 +948,76 @@ Is("WSL that can shrink its own disks", (true, true, false, false, false), (Linu
     Actions.WorthShrinking = enough;
     (Observable.Host, Linux.RunAsync, Linux.AskAsync) = (oldHost, oldRun, oldAsk);
 }
+// Virtual machines
+{
+    var place = Directory.CreateDirectory(Path.Combine(room, "vms")).FullName;
+    var (roaming, docs, user) = (Path.Combine(place, "roaming"), Path.Combine(place, "docs"), Path.Combine(place, "home"));
+    string Lay(string path, string text) { Directory.CreateDirectory(Path.GetDirectoryName(path)!); File.WriteAllText(path, text); return path; }
+    var kaliFile = Lay(Path.Combine(place, "Kali (old)", "kali.vmx"), "displayName = \"Old Kali\"\nscsi0:0.fileName = \"kali.vmdk\"\n");
+    Lay(Path.Combine(place, "Kali (old)", "kali.vmdk"), new string('x', 5000));
+    Lay(Path.Combine(place, "Kali (old)", "caches", "GuestAppsCache", "appData", "a.appicon"), "x");
+    var targetFile = Lay(Path.Combine(docs, "Virtual Machines", "Target", "target.vmx"), "no name in here");
+    var boxFile = Lay(Path.Combine(user, "VirtualBox VMs", "Lab", "Lab.vbox"), "<?xml version=\"1.0\"?><VirtualBox xmlns=\"http://www.virtualbox.org/\"><Machine uuid=\"{11111111-2222-3333-4444-555555555555}\" name=\"Lab box\"/></VirtualBox>");
+    Lay(Path.Combine(roaming, "VMware", "inventory.vmls"), $"vmlist1.config = \"{kaliFile.Replace("(", "|28").Replace(")", "|29")}\"\nvmlist2.config = \"C:\\gone\\gone.vmx\"\nvmlist3.config = \"folder1\"\n");
+    Lay(Path.Combine(user, ".VirtualBox", "VirtualBox.xml"), $"<VirtualBox><Global><MachineRegistry><MachineEntry uuid=\"{{11111111-2222-3333-4444-555555555555}}\" src=\"{boxFile}\"/><MachineEntry uuid=\"--help\" src=\"C:\\x.vbox\"/></MachineRegistry></Global></VirtualBox>");
+    var all = Vms.Read(roaming, docs, user);
+    Vm One(string name) => Vms.Read(roaming, docs, user).Single(m => m.Name == name);
+    Is("machines from both lists and the usual folder", "Lab box VirtualBox True, Old Kali VMware False, target VMware False", string.Join(", ", all.OrderBy(m => m.Name, StringComparer.Ordinal).Select(m => $"{m.Name} {m.Maker} {m.Id is not null}")));
+    Is("with their size", true, One("Old Kali").Size is > 5000 and < 6000);
+    Is("a planted list can't load other files", 0, Vms.Boxes("<!DOCTYPE a [<!ENTITY b SYSTEM \"file:///C:/Windows/win.ini\">]><a><MachineEntry uuid=\"11111111-2222-3333-4444-555555555555\" src=\"&b;\"/></a>", place).Count);
+
+    Is("nothing in the way", null, Vms.WhyNot(One("Old Kali"), all));
+    var notes = Lay(Path.Combine(place, "Kali (old)", "my notes.txt"), "mine");
+    Is("your own file in there stops it", true, Vms.WhyNot(One("Old Kali"), all)?.Contains("my notes.txt"));
+    File.Delete(notes);
+    var second = Lay(Path.Combine(place, "Kali (old)", "inside", "other.vmx"), "");
+    Is("so does another machine", true, Vms.WhyNot(One("Old Kali"), all)?.Contains("Another virtual machine"));
+    Directory.Delete(Path.GetDirectoryName(second)!, true);
+    using (var running = new FileStream(Path.Combine(place, "Kali (old)", "kali.vmdk"), FileMode.Open, FileAccess.ReadWrite, FileShare.Read)) Is("and one that's still open", true, Vms.WhyNot(One("Old Kali"), all)?.Contains("still has it open"));
+    var link = Lay(Path.Combine(docs, "Virtual Machines", "Target", "target.vmdk"), "# Disk DescriptorFile\nparentFileNameHint=\"..\\..\\..\\Kali (old)\\kali.vmdk\"\n");
+    Is("and a linked copy that needs its disk", true, Vms.WhyNot(One("Old Kali"), all)?.Contains("Delete target first"));
+    File.Delete(link);
+    var loose = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "ironkeep-test.vmx");
+    File.WriteAllText(loose, "");
+    Is("never your whole Documents folder", true, Vms.WhyNot(new("Loose", "VMware", loose, 0, null), [])?.Contains("Delete it in VMware instead"));
+    File.Delete(loose);
+
+    var (oldHost, oldBox, oldRun, oldLinux) = (Observable.Host, Vms.BoxAsync, Linux.RunAsync, Linux.List);
+    var ran = new List<string>();
+    Vms.BoxAsync = args => { ran.Add(string.Join(' ', args)); return Task.FromResult<Ran?>(new(1, "", "locked")); };
+    var refused = await Vms.DeleteAsync(One("Lab box"), all);
+    Is("VirtualBox says no, so nothing moves", (false, true, "unregistervm 11111111-2222-3333-4444-555555555555"), (refused.Worked, File.Exists(boxFile), string.Join(',', ran)));
+    Observable.Host = new Silent();
+    await Actions.DeleteMachineAsync(One("Old Kali"), all, new Item("Old Kali"));
+    Is("no answer keeps the machine", true, File.Exists(kaliFile));
+
+    var big = Path.Combine(place, "spare.vhdx");
+    using (var f = File.Create(big)) f.SetLength(200 << 20);
+    using (var f = File.Create(Path.Combine(place, "Kali (old)", "more.vmdk"))) f.SetLength(200 << 20);
+    var wsl = Path.Combine(place, "ext4.vhdx");
+    using (var f = File.Create(wsl)) f.SetLength(200 << 20);
+    var sorted = Vms.Sort(Disk.Scan(place, null, default), [new("kali-linux", place, 2, wsl)]);
+    Is("a search finds machines, and disks that aren't part of one", ("Lab.vbox kali.vmx target.vmx", "spare.vhdx"), (string.Join(' ', sorted.Files.Select(Path.GetFileName).Order(StringComparer.Ordinal)), string.Join(' ', sorted.Disks.Select(d => Path.GetFileName(d.Path)))));
+
+    // Deleting a Linux can't be undone, so nothing may reach WSL before you typed the name.
+    var tiny = new Distro("kali-linux", place, 2, wsl);
+    var there = new List<Distro> { tiny };
+    ran.Clear();
+    Linux.List = () => [.. there];
+    Linux.RunAsync = args => { ran.Add(string.Join(' ', args)); return Task.FromResult(new Ran(0, "", "")); };
+    await Actions.DeleteLinuxAsync(tiny, new Item("kali-linux"));
+    Is("without the name, Linux isn't touched", 0, ran.Count);
+    var yes = new Agrees();
+    Observable.Host = yes;
+    await Actions.DeleteLinuxAsync(tiny, new Item("kali-linux"));
+    Is("WSL kept it, and Ironkeep says so", ("--unregister kali-linux", "kali-linux is still there"), (string.Join(',', ran), yes.Told.LastOrDefault()));
+    Linux.RunAsync = args => { there.Clear(); return Task.FromResult(new Ran(0, "", "")); };
+    yes.Told.Clear();
+    await Actions.DeleteLinuxAsync(tiny, new Item("kali-linux"));
+    Is("and then it's gone, with no bar left", (0, 0, true), (yes.Told.Count, Item.Busy.Count, Store.Changes.Any(c => c.Title.StartsWith("Deleted kali-linux"))));
+    Is("Docker's Linux belongs to Docker", ("Docker Desktop", (string?)null), (Linux.OwnerOf(new("docker-desktop-data", "", 2, "")), Linux.OwnerOf(tiny)));
+    (Observable.Host, Vms.BoxAsync, Linux.RunAsync, Linux.List) = (oldHost, oldBox, oldRun, oldLinux);
+}
 Is("only what you ticked is cleared", (true, false), (Linux.Clear(["apt"]).Contains("archives -type f -name '*.deb' -mmin +60 -print0 2>/dev/null | xargs -0 -r rm -f --"), Linux.Clear(["apt"]).Split("echo apt")[0].Contains("Trash")));
 if (Environment.GetEnvironmentVariable("IRONKEEP_COMMANDS") is { Length: > 0 } beside) { File.WriteAllText(beside + ".measure", Linux.Measure); File.WriteAllText(beside + ".clear", Linux.Clear(["apt", "logs", "caches"])); }
 // Loading bars
