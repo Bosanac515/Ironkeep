@@ -978,6 +978,10 @@ Is("WSL that can shrink its own disks", (true, true, false, false, false), (Linu
     var link = Lay(Path.Combine(docs, "Virtual Machines", "Target", "target.vmdk"), "# Disk DescriptorFile\nparentFileNameHint=\"..\\..\\..\\Kali (old)\\kali.vmdk\"\n");
     Is("and a linked copy that needs its disk", true, Vms.WhyNot(One("Old Kali"), all)?.Contains("Delete target first"));
     File.Delete(link);
+    Vm Box(string name, string inside) => new(name, "VirtualBox", Lay(Path.Combine(place, name, name + ".vbox"), inside), 0, null);
+    var (lender, cloned) = (Box("First", "<HardDisk uuid=\"{a}\"><HardDisk uuid=\"{b}\"/></HardDisk>"), Box("Cloned", "<Image uuid=\"{b}\"/>"));
+    Is("in VirtualBox the first one lists its copy's disk", ((bool?)true, (string?)null), (Vms.WhyNot(lender, [lender, cloned])?.Contains("Delete Cloned first"), Vms.WhyNot(cloned, [lender, cloned])));
+    foreach (var m in new[] { lender, cloned }) Directory.Delete(m.Folder, true);
     var loose = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "ironkeep-test.vmx");
     File.WriteAllText(loose, "");
     Is("never your whole Documents folder", true, Vms.WhyNot(new("Loose", "VMware", loose, 0, null), [])?.Contains("Delete the machine in VMware instead"));
@@ -1128,11 +1132,12 @@ if (OperatingSystem.IsWindows())
     // A real program under a name of its own, so this can't touch anything you have open.
     var sleeper = Path.Combine(room, "ironkeep-sleeper.exe");
     File.Copy(Path.Combine(Environment.SystemDirectory, "ping.exe"), sleeper);
-    using (System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(sleeper, "-n 60 127.0.0.1") { CreateNoWindow = true, UseShellExecute = false }))
+    using (var asleep = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(sleeper, "-n 60 127.0.0.1") { CreateNoWindow = true, UseShellExecute = false }))
     {
         await Task.Delay(500);
         Is("the same name somewhere else is left alone", (0, true), (await Boost.CloseAsync(new("ironkeep-sleeper", 1, @"C:\other\ironkeep-sleeper.exe", false), true), System.Diagnostics.Process.GetProcessesByName("ironkeep-sleeper").Length > 0));
-        Is("ending a program", (0, 0), (await Boost.CloseAsync(new("ironkeep-sleeper", 1, sleeper, false), true), System.Diagnostics.Process.GetProcessesByName("ironkeep-sleeper").Length));
+        // Windows can list a program for a moment after it ended, so wait for that instead of counting right away.
+        Is("ending a program", (0, (bool?)true), (await Boost.CloseAsync(new("ironkeep-sleeper", 1, sleeper, false), true), asleep?.WaitForExit(5000)));
     }
     Is("not somebody else's entry", 0, Actions.StartsWith(other, [Begins("Else", @"C:\Program Files\Else.exe")]).Count());
 }

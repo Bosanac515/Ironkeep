@@ -97,7 +97,7 @@ public static class Vms
         if (inside.Files.Count(f => Describes(f.Name)) != 1) return $"Another virtual machine lives in the same folder. Delete this one in {m.Maker} instead.";
         var yours = inside.Files.Where(f => !parts.Contains(Path.GetExtension(f.Name)) && !f.Path.Contains(@"\caches\GuestAppsCache\", StringComparison.OrdinalIgnoreCase)).Select(f => f.Name).ToList();
         if (yours.Count > 0) return $"Its folder also holds {string.Join(", ", yours.Take(3))}{(yours.Count > 3 ? $" and {yours.Count - 3} more" : "")}. Move {(yours.Count == 1 ? "that" : "those")} somewhere else or delete {(yours.Count == 1 ? "it" : "them")} first, so nothing you want goes with it.";
-        if (others.FirstOrDefault(o => !o.File.Equals(m.File, StringComparison.OrdinalIgnoreCase) && Needs(o, m.Folder)) is { } copy) return $"{copy.Name} uses this machine's disk, so it would stop working. Delete {copy.Name} first.";
+        if (others.FirstOrDefault(o => !o.File.Equals(m.File, StringComparison.OrdinalIgnoreCase) && (Needs(o, m.Folder) || Lends(m, o))) is { } copy) return $"{copy.Name} uses this machine's disk, so it would stop working. Delete {copy.Name} first.";
         if (inside.Files.Any(IsOpen)) return $"Something still has it open. Shut it down, close it in {m.Maker}, and try again.{(InOneDrive(m.Folder) ? " If OneDrive is still uploading it, pause OneDrive first." : "")}";
         return null;
     }
@@ -107,6 +107,13 @@ public static class Vms
         .Concat(Directory.Exists(m.Folder) && Disk.WhyKeep(m.Folder, true) is null ? Directory.EnumerateFiles(m.Folder, "*.vmdk", SearchOption.AllDirectories).Select(f => Text(f, 64 << 10)) : [])
         .SelectMany(t => Regex.Matches(t, "\"([^\"\r\n]+\\.(?:vmdk|vdi|vhdx?|hdd))\"", RegexOptions.IgnoreCase))
         .Any(x => { try { return Disk.Inside(Path.GetFullPath(x.Groups[1].Value, m.Folder), folder); } catch (ArgumentException) { return false; } });
+
+    /// <summary>VirtualBox does it the other way around: the first machine's file lists the disks of its linked copies.</summary>
+    static bool Lends(Vm m, Vm copy)
+    {
+        IEnumerable<string> Ids(Vm x, string tag) => Regex.Matches(Text(x.File), $"<{tag} uuid=\"([^\"]+)\"").Select(f => f.Groups[1].Value);
+        return Ids(m, "HardDisk").Intersect(Ids(copy, "Image"), StringComparer.OrdinalIgnoreCase).Any();
+    }
 
     static bool IsOpen(FileRow f)
     {
