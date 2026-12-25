@@ -6,6 +6,9 @@
 - Every change can be undone where Windows allows it, and nothing is removed without approval.
 - The window never freezes: slow work runs in the background and can be stopped. (idea from Arke)
 
+## Built, version 1.0 beta 11
+1. The VPN steps open Proton's free sign-up directly, past the offer for a paid plan, and say what's free and what isn't
+
 ## Built, version 1.0 beta 10
 1. Second opinion goes straight to the file's report on Hybrid Analysis. Their new search page ignored the old link
 

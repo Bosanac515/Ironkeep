@@ -56,7 +56,7 @@ Ironkeep is made for Windows 11. It also opens on Windows 10, but that's barely 
 | Firewall | Firewall for each kind of network, which apps are online now, block an app from the internet, see which apps accept connections. If another firewall such as Norton's is in charge, it says so, because blocks only work in the one that is. |
 | Privacy | 13 switches for what Windows shares and the ads it shows, and which apps used your camera and microphone |
 | Passwords | Opens KeePassXC after an antivirus check, makes passwords, guided import, leaked-password check, and which known breaches your email address is in |
-| VPN | Step-by-step WireGuard setup, and checks VPN files for danger before you use them |
+| VPN | Step-by-step WireGuard setup that works with Proton VPN's free plan (no card needed, one device at a time), and checks VPN files for danger before you use them |
 | Backup | Step-by-step setup, encrypted backups with restic to a drive you plug in or to Keybase, test restores, restore, a reminder when a backup is overdue, and backups that run by themselves if you turn them on |
 | Storage | Every drive in one file browser, as a list or blocks, with filters and sorting. Ways to save space, duplicates side by side, photos that look alike, bulk recycle and move, cleanup for every browser, scheduled cleaning, drive care, names of recently deleted files, file recovery, shredder |
 | Startup | Every startup app with its logo, what it is, who signed it, and a warning if it looks odd |

@@ -201,7 +201,7 @@ public class SecurityPage : Page
 }
 
 /// <summary>Web and app addresses pages may open, besides Windows' own settings.</summary>
-public static class MainPages { public const string ThreatInfo = "https://go.microsoft.com/fwlink/?linkid=142185&threatid=", SecondOpinion = "https://www.virustotal.com/gui/file/", ThirdOpinion = "https://hybrid-analysis.com/sample/", ProtonGuide = "https://protonvpn.com/support/wireguard-configurations", BreachSource = "https://xposedornot.com/", Home = "https://github.com/Bosanac515/Ironkeep"; }
+public static class MainPages { public const string ThreatInfo = "https://go.microsoft.com/fwlink/?linkid=142185&threatid=", SecondOpinion = "https://www.virustotal.com/gui/file/", ThirdOpinion = "https://hybrid-analysis.com/sample/", ProtonFree = "https://account.protonvpn.com/signup?plan=free", ProtonFiles = "https://account.protonvpn.com/downloads", BreachSource = "https://xposedornot.com/", Home = "https://github.com/Bosanac515/Ironkeep"; }
 
 public class FirewallPage : Page
 {

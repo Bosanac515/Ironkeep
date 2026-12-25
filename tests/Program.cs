@@ -232,6 +232,7 @@ Is("VPN file that runs commands", ((string?)null, Status.Problem), Vpn(Conf("DNS
 Is("VPN without IPv6 or DNS", 2, Tunnel.Look(Conf(routes: "0.0.0.0/0")).Findings.Count(f => f.Status == Status.Attention));
 Is("split VPN is fine", ((string?)null, Status.Info), Vpn(Conf(routes: "10.0.0.0/24")));
 Is("commented command is ignored", ((string?)null, Status.Good), Vpn(Conf("DNS = 1.1.1.1\n# PostUp = calc")));
+Is("a file from Proton's free plan", Status.Good, Vpn($"[Interface]\n# Key for ironkeep\n# NetShield = 0\n# Moderate NAT = off\n# VPN Accelerator = on\nPrivateKey = {k}\nAddress = 10.2.0.2/32\nDNS = 10.2.0.1\n\n[Peer]\n# US-FREE#5\nPublicKey = {k}\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = 192.0.2.1:51820\n").Item2);
 Is("damaged key", true, Tunnel.Look(Conf().Replace(k, "abc")).Problem?.Contains("private key"));
 Is("not a VPN file", true, Tunnel.Look("hello").Problem is not null);
 Is("keys are never repeated back", false, Tunnel.Look(Conf("PostUp = x")).Findings.Any(f => (f.Title + f.Detail).Contains(k)));
