@@ -149,3 +149,58 @@ public static partial class Keybase
     [GeneratedRegex("^[A-Za-z0-9_]+$")]
     private static partial Regex OnlyYou();
 }
+
+/// <summary>
+/// Backups that run by themselves, off until you turn them on. Windows starts Ironkeep as you, it saves what changed
+/// and closes again. It never deletes an old version, and it tells you when a backup didn't happen for too long.
+/// </summary>
+public static class AutoBackup
+{
+    /// <summary>The backup you set up, if its tool, place and key are all here.</summary>
+    public static Backup? Mine => Tools.Restic is { } exe && Store.Settings.BackupTo is { } to && Store.Unseal(Store.Settings.BackupKey) is { } key ? new(exe, to, key) : null;
+
+    /// <summary>The one that's running now, with how far it is.</summary>
+    public static Item? Line { get; private set; }
+    public static Task Running { get; private set; } = Task.CompletedTask;
+
+    /// <summary>Runs one. Returns what you need to know, or null when there's nothing to say.</summary>
+    public static Task<string?> RunAsync(DateTime now, bool onBattery)
+    {
+        if (Line is not null) return Task.FromResult<string?>(null);
+        var run = OnceAsync(now, onBattery);
+        Running = run;
+        return run;
+    }
+
+    static async Task<string?> OnceAsync(DateTime now, bool onBattery)
+    {
+        var s = Store.Settings;
+        // Anyone could start this by hand. Without your say-so, and a first backup you made yourself, it does nothing.
+        if (s.BackupEvery is null || s.BackupTo is null || s.LastBackup is not { } last) return null;
+        var late = (now - last).TotalDays >= 6;
+        string? Wait(string why) { Note($"skipped. {why}"); return late ? why : null; }
+        if (onBattery && !late) return Wait("Your PC was on battery.");
+        if (Backup.Review(s.BackupTo, s.BackupFolders).Stop is { } stop) return Wait(stop);
+        if (Mine is not { } backup) return Wait("Ironkeep needs your recovery key again, or its backup tool is gone.");
+
+        using var cancel = new CancellationTokenSource(TimeSpan.FromHours(12));
+        var line = Line = new Item("Backing up by itself", null, Status.Info, new Press("Stop", cancel.Cancel)).Work("Starting");
+        try
+        {
+            var (files, added, skipped) = await backup.SaveAsync(s.BackupFolders, new Progress<double>(p => { if (line.Working) line.Work("Encrypting and saving", p); }), cancel.Token);
+            s.LastBackup = DateTime.Now;
+            Note($"worked. {files:N0} files, {Verdicts.Size(added)} new{(skipped > 0 ? $", and {skipped:N0} that couldn't be read" : "")}.");
+            return null;
+        }
+        catch (OperationCanceledException) { Note("stopped before it was done."); return null; }
+        catch (Exception e) when (e is BackupException or IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            Log.Error("backup", e);
+            Note($"didn't work. {e.Message}");
+            return e.Message;
+        }
+        finally { Line = null; line.Finish(); }
+
+        void Note(string how) { s.LastAuto = $"{now:g} {how}"; Store.Save(); Log.Write("backup", $"automatic: {how}"); }
+    }
+}

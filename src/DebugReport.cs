@@ -52,7 +52,7 @@ public static class DebugReport
         Say("background", () => Background.On);
         Say("online apps", () => Network.Online().Count);
         Say("camera and mic", () => Sensors.Recent().Count);
-        Say("schedule", () => $"{Store.Settings.CleanEvery ?? "off"}, next {Schedule.Next(Schedule.Cleaning)}, last {Store.Settings.LastClean ?? "never"}");
+        Say("schedule", () => $"{Store.Settings.CleanEvery ?? "off"}, next {Schedule.Next(Schedule.Cleaning)}, backs up {Store.Settings.BackupEvery ?? "by hand"}, next {Schedule.Next(Schedule.Backups)}, last {Store.Settings.LastClean ?? "never"}");
         Say("browsers", () => string.Join(", ", Cleanup.Browsers.Where(b => b.Caches().Count > 0).Select(b => $"{b.Name}{(Cleanup.BrowserExe(b) is null ? " (program not found)" : "")}")));
         Say("restore points", () => $"on={Restore.IsOn()}, space {Store.Settings.RestoreSpace ?? "not checked"}");
         Say("last opened dates", () => Disk.KeepsOpened);

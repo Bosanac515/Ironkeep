@@ -52,7 +52,7 @@ static class Real
         if (blocked.Change is { } change) { var undone = await Fixes.UndoAsync(change); Is("undo", undone.Worked, undone.Say); }
         Is("and is online again", Online(curl));
 
-        foreach (var (what, name, set) in new (string, string, Func<bool, Outcome>)[] { ("backup reminder", Schedule.Reminder, Schedule.Remind), ("weekly cleaning", Schedule.Cleaning, on => Schedule.Set(on ? "Weekly" : null)) })
+        foreach (var (what, name, set) in new (string, string, Func<bool, Outcome>)[] { ("backup reminder", Schedule.Reminder, Schedule.Remind), ("weekly cleaning", Schedule.Cleaning, on => Schedule.Set(on ? "Weekly" : null)), ("daily backups", Schedule.Backups, on => Schedule.BackUp(on ? "Daily" : null)) })
         {
             var o = set(true);
             Is($"{what} on", o.Worked && Schedule.Next(name) is not null, $"{o.Say}, next {Schedule.Next(name)}");
@@ -60,11 +60,45 @@ static class Real
             Is($"{what} off", o.Worked && Schedule.Next(name) is null, o.Say);
         }
 
+        await BackupsAsync();
         Console.WriteLine(failed == 0 ? "Real Windows: all good." : $"Real Windows: {failed} failed.");
         return failed == 0 ? 0 : 1;
     }
 
-    static async Task Twice(Page page) { await page.OpenAsync(); await page.OpenAsync(); }
+    static async Task Twice(Page page) { await page.OpenAsync(); Page.Doubt(); await page.OpenAsync(); }
+
+    /// <summary>A real backup with restic, by hand and then started by Windows with the installed Ironkeep, like it would on your PC.</summary>
+    static async Task BackupsAsync()
+    {
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var (from, to) = (Path.Combine(home, "real-files"), Path.Combine(home, "real-backup"));
+        Directory.CreateDirectory(from); Directory.CreateDirectory(to);
+        await File.WriteAllTextAsync(Path.Combine(from, "one.txt"), new string('a', 5000));
+        if (Tools.Restic is not { } restic) { Is("restic is installed", false); return; }
+        var key = Backup.NewKey();
+        var backup = new Backup(restic, to, key);
+        await backup.CreateAsync(default);
+        await backup.SaveAsync([from], null, default);
+        Is("test restore", await backup.TestAsync(default) > 0);
+
+        // The installed app keeps its settings in the usual place, and it's what Windows starts.
+        var app = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "BosaTek Ironkeep", "Ironkeep.exe");
+        foreach (var p in Process.GetProcessesByName("Ironkeep")) p.Kill();
+        Store.Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Ironkeep");
+        Store.Reload();
+        var s = Store.Settings;
+        (s.GuideSeen, s.RemindBackup, s.BackupTo, s.BackupKey, s.BackupFolders, s.LastBackup, s.BackupEvery, s.LastAuto) = (true, false, to, Store.Seal(key), [from], DateTime.Now.AddDays(-2), "Daily", null);
+        Store.Save();
+        await File.WriteAllTextAsync(Path.Combine(from, "two.txt"), new string('b', 5000));
+        Schedule.Write(Schedule.Backups, Schedule.Xml(app, "Daily", DateTime.Now, System.Security.Principal.WindowsIdentity.GetCurrent().User!.Value, "--backup"));
+        Is("Windows has the backup planned", Schedule.Next(Schedule.Backups) is not null, $"{Schedule.Next(Schedule.Backups)}");
+        using (var start = Process.Start(new ProcessStartInfo("schtasks.exe") { ArgumentList = { "/run", "/tn", Schedule.Backups }, UseShellExecute = false })!) await start.WaitForExitAsync();
+        for (var i = 0; i < 90 && (i < 3 || Process.GetProcessesByName("Ironkeep").Length > 0); i++) await Task.Delay(1000);
+        Store.Reload();
+        Is("Windows started it, it backed up, and it closed again", Store.Settings.LastAuto?.Contains("worked") == true && Process.GetProcessesByName("Ironkeep").Length == 0, Store.Settings.LastAuto);
+        Is("both versions are there", (await backup.ListAsync(default)).Count == 2);
+        Schedule.Write(Schedule.Backups, null);
+    }
 
     static bool Online(string curl)
     {

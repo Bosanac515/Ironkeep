@@ -43,6 +43,8 @@ public class Settings
     public string? CleanEvery { get; set; }                   // Daily, Weekly or Monthly. Null means scheduled cleaning is off
     public List<string> CleanSpots { get; set; } = [];        // what it clears. Empty means the usual ones
     public string? LastClean { get; set; }
+    public string? BackupEvery { get; set; }                  // Daily or Weekly. Null means Ironkeep only backs up when you press the button
+    public string? LastAuto { get; set; }                     // how the last automatic one went
     public bool RemindBackup { get; set; }                    // a note each week when the last backup is old
     public bool WatchAlways { get; set; }                     // keep checking new files after the window closes
 }
@@ -110,8 +112,12 @@ public static class Store
         }
     }
 
+    /// <summary>Goes up with every save, so a page knows when to read again.</summary>
+    public static int Edits { get; private set; }
+
     public static void Write<T>(string name, T value)
     {
+        Edits++;
         lock (json) WriteNow(name, value); // checks run in the background, and two at once would trip over each other
     }
 

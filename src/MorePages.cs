@@ -209,8 +209,10 @@ public class FirewallPage : Page
         Basket = new("app ticked", "apps ticked", "One Windows prompt for all of them", "Review and apply", ApplyAsync, ClearPicks);
 
     readonly Group state = new("Windows Firewall", "It treats networks differently. Use Public for cafés, hotels and school. Use Private only at home."), blocked = new("Blocked from the internet"),
-        online = new("Online right now", "Apps with an open connection to somewhere else when you opened this page."),
+        online = new("Online right now", "Apps that had a connection to somewhere else when this page last looked."),
         visitors = new("Apps that accept connections") { Folds = true };
+
+    protected override TimeSpan Fresh => TimeSpan.FromSeconds(30);
 
     protected override Task LoadAsync()
     {
@@ -377,7 +379,7 @@ public class AppsPage : Page
     Field find = null!;
     Choices show = null!, sorts = null!;
     string kind = "All", sort = "Size";
-    bool turned, read;
+    bool turned, read, measuring;
 
     protected override Task LoadAsync()
     {
@@ -403,11 +405,24 @@ public class AppsPage : Page
         try { store = await StoreApps.ReadAsync(); } catch (Exception e) { Log.Error("apps", e); }
         Fill();
         read = true;
-        // Games from Steam and some others don't tell Windows their size, so measure their folders.
-        var blank = apps.Concat(store).Where(a => a.Size == 0 && a.Folder is { } f && !measured.ContainsKey(f) && Installed.CanMeasure(a, apps)).ToList();
-        if (blank.Count == 0) return;
-        foreach (var a in blank) measured[a.Folder!] = await Task.Run(() => Leftovers.Size(a.Folder!));
-        if (!Picked.Any()) Fill();
+        if (Showing) await MeasureAsync();
+    }
+
+    protected override void Enter() { if (read) _ = MeasureAsync(); }
+
+    /// <summary>Games from Steam and some others don't tell Windows their size, so this adds up their folders. It keeps the drive busy, so only once you're here.</summary>
+    async Task MeasureAsync()
+    {
+        if (measuring) return;
+        measuring = true;
+        try
+        {
+            var blank = apps.Concat(store).Where(a => a.Size == 0 && a.Folder is { } f && !measured.ContainsKey(f) && Installed.CanMeasure(a, apps)).ToList();
+            if (blank.Count == 0) return;
+            foreach (var a in blank) measured[a.Folder!] = await Task.Run(() => Leftovers.Size(a.Folder!));
+            if (!Picked.Any()) Fill();
+        }
+        finally { measuring = false; }
     }
 
     void Fill()
@@ -707,15 +722,25 @@ public class PerformancePage : Page
 
     protected override async Task AgainAsync()
     {
-        meter ??= await Task.Run(() => new Meter());
-        clock.Start();
+        await StartAsync();
         await ListAsync();
         await IdeasAsync();
         if (mine.Items.Count < 2) mine.With([.. (await Task.Run(Machine.Read)).Select(l => new Item(l.What, l.Value))]);
     }
 
     // Only measures while you're looking, so it doesn't cost anything the rest of the time.
-    public override void Leave() { clock.Stop(); meter?.Dispose(); meter = null; }
+    public override void Leave() { base.Leave(); clock.Stop(); meter?.Dispose(); meter = null; }
+    protected override void Enter() => _ = StartAsync();
+    protected override TimeSpan Fresh => TimeSpan.FromSeconds(30);
+
+    async Task StartAsync()
+    {
+        if (!Showing || meter is not null) return;
+        var m = await Task.Run(() => new Meter());
+        if (!Showing || meter is not null) { m.Dispose(); return; } // you were gone before it was ready
+        meter = m;
+        clock.Start();
+    }
 
     async Task BeatAsync()
     {

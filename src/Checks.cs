@@ -107,7 +107,22 @@ public static class Checks
         return total;
     }
 
+    // Asking takes many seconds, and several pages want the same answer. One asks, the others wait for it.
+    static readonly Lock asking = new();
+    static (DateTime When, List<PendingUpdate> Found)? answer;
+    /// <summary>For after an update, or when you ask for a new check yourself.</summary>
+    public static void AskAgain() { lock (asking) answer = null; }
+
     static List<PendingUpdate> Waiting()
+    {
+        lock (asking)
+        {
+            if (answer is not { } a || DateTime.UtcNow - a.When > TimeSpan.FromMinutes(5)) answer = a = (DateTime.UtcNow, Search());
+            return a.Found;
+        }
+    }
+
+    static List<PendingUpdate> Search()
     {
         var searcher = Call(Create("Microsoft.Update.Session"), "CreateUpdateSearcher")!;
         // Use the result of Windows' own last check instead of going online.

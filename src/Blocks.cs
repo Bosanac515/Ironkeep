@@ -333,29 +333,65 @@ public abstract class Page(string name, string icon, string intro) : Observable
     }
 
     /// <summary>Runs when another page takes this one's place.</summary>
-    public virtual void Leave() { }
+    public virtual void Leave() => Showing = false;
+    /// <summary>True while this is the page on screen, not one that's being read ahead of time.</summary>
+    protected bool Showing { get; private set; }
+    /// <summary>Runs every time the page is shown, before anything is read. For quick things only.</summary>
+    protected virtual void Enter() { }
+
+    // Coming right back to a page shows what it already read. It reads again when Ironkeep changed something, when you were in another app, or after a while.
+    protected virtual TimeSpan Fresh => TimeSpan.FromMinutes(2);
+    static int doubts;
+    public static void Doubt() => Interlocked.Increment(ref doubts);
+    (int Doubts, int Edits)? seen;
+    DateTime at;
+    Task reading = Task.CompletedTask;
+    void Seen() => (seen, at) = ((doubts, Store.Edits), DateTime.UtcNow);
 
     /// <summary>Runs the first time a page is shown.</summary>
     protected virtual Task LoadAsync() => Task.CompletedTask;
 
     public async Task OpenAsync()
     {
+        Showing = true;
         ShowFine();
-        if (opened)
+        Enter();
+        if (!opened) await (reading = ReadAsync("read", new Press(name, LoadAsync).RunAsync));
+        else if (reading.IsCompleted && (seen != (doubts, Store.Edits) || DateTime.UtcNow - at >= Fresh)) await (reading = ReadAsync("read again", new Press(name, KeepingTicksAsync).RunAsync));
+    }
+
+    /// <summary>Reads the page before you open it, so it's ready when you do. If that goes wrong, it stays quiet until you open the page.</summary>
+    public async Task ReadAheadAsync()
+    {
+        if (opened) return;
+        await (reading = ReadAsync("read ahead", async () =>
         {
-            var mine = Groups.ToList();
-            foreach (var g in mine) g.KeepTicks(true);
-            var again = Environment.TickCount64;
-            try { await AgainAsync(); Log.Write("page", $"{name} read again in {Environment.TickCount64 - again} ms"); }
-            finally { foreach (var g in mine) g.KeepTicks(false); }
-            Recount();
-            return;
-        }
+            try { await LoadAsync(); }
+            catch (Exception e)
+            {
+                Log.Error("page", e);
+                seen = null;
+                if (Showing) await new Press(name, KeepingTicksAsync).RunAsync();
+            }
+        }));
+    }
+
+    async Task ReadAsync(string how, Func<Task> read)
+    {
         opened = true;
-        Log.Write("page", $"opened {name}");
+        Seen();
         var start = Environment.TickCount64;
-        await new Press(name, LoadAsync).RunAsync();
-        Log.Write("page", $"{name} read in {Environment.TickCount64 - start} ms");
+        await read();
+        Log.Write("page", $"{name} {how} in {Environment.TickCount64 - start} ms");
+    }
+
+    async Task KeepingTicksAsync()
+    {
+        var mine = Groups.ToList();
+        foreach (var g in mine) g.KeepTicks(true);
+        try { await AgainAsync(); }
+        finally { foreach (var g in mine) g.KeepTicks(false); }
+        Recount();
     }
 
     readonly Group fine = new("You're fine with these", "They don't count against your score. Your strict score still counts them.");

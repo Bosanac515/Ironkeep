@@ -286,7 +286,7 @@
                     </ScrollViewer>
                 </DockPanel>
             </Border>
-            <ContentControl x:Name="Stage" Grid.Column="1" Focusable="False" />
+            <Grid x:Name="Stage" Grid.Column="1" />
 
             <Border x:Name="Toast" Grid.Column="1" Visibility="Collapsed" Background="{DynamicResource Ink}" CornerRadius="5" Padding="14,8,9,8" Margin="20,20,26,64" HorizontalAlignment="Right" VerticalAlignment="Bottom">
                 <DockPanel>
