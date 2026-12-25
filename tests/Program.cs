@@ -979,7 +979,7 @@ Is("WSL that can shrink its own disks", (true, true, false, false, false), (Linu
     Is("and a linked copy that needs its disk", true, Vms.WhyNot(One("Old Kali"), all)?.Contains("Delete target first"));
     File.Delete(link);
     Vm Box(string name, string inside) => new(name, "VirtualBox", Lay(Path.Combine(place, name, name + ".vbox"), inside), 0, null);
-    var (lender, cloned) = (Box("First", "<HardDisk uuid=\"{a}\"><HardDisk uuid=\"{b}\"/></HardDisk>"), Box("Cloned", "<Image uuid=\"{b}\"/>"));
+    var (lender, cloned) = (Box("First", "<HardDisk uuid=\"{a}\"><HardDisk uuid=\"{b}\" location=\"../Cloned/Snapshots/b.vdi\"/></HardDisk>"), Box("Cloned", "<Image uuid=\"{b}\"/>"));
     Is("in VirtualBox the first one lists its copy's disk", ((bool?)true, (string?)null), (Vms.WhyNot(lender, [lender, cloned])?.Contains("Delete Cloned first"), Vms.WhyNot(cloned, [lender, cloned])));
     foreach (var m in new[] { lender, cloned }) Directory.Delete(m.Folder, true);
     var loose = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "ironkeep-test.vmx");
